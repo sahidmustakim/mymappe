@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { isAllowedType } from "@/lib/uploads";
+import { inlineType } from "@/lib/uploads";
 import { fileRow } from "@/lib/server/folders";
 import { fileMedia } from "@/lib/server/google";
 import { UUID, apiError, requireUser } from "@/lib/server/guard";
@@ -26,11 +26,12 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/files/[id]/c
     if (!upstream.ok && upstream.status !== 206) {
       return NextResponse.json({ error: upstream.status === 404 ? "This file is no longer in your Drive" : "Drive did not send the file" }, { status: upstream.status === 404 ? 404 : 502 });
     }
-    // Only PDFs and images open in the page. Anything else is always downloaded, so it can never run as a web page here.
-    const safe = !!f.mime && isAllowedType(f.mime);
-    const download = req.nextUrl.searchParams.has("download") || !safe;
+    // Only known safe types open in the page (text always as plain text). Anything else is downloaded,
+    // so a stored file can never run as a web page on this site.
+    const inline = f.mime ? inlineType(f.mime) : null;
+    const download = req.nextUrl.searchParams.has("download") || !inline;
     const headers = new Headers({
-      "content-type": safe ? f.mime! : "application/octet-stream",
+      "content-type": download ? "application/octet-stream" : inline!,
       "content-disposition": disposition(download ? "attachment" : "inline", f.name),
       "cache-control": "private, no-store",
       "x-content-type-options": "nosniff",

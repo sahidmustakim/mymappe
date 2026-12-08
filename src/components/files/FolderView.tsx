@@ -3,7 +3,7 @@
 import { Fragment, type ReactNode, type Ref } from "react";
 import { filesLabel, type FileItem, type FolderContents } from "@/lib/folders";
 import type { FolderStore } from "@/lib/storage/types";
-import { ChevronLeftIcon, FolderPlusIcon, UploadIcon } from "@/components/icons";
+import { CheckCircleIcon, ChevronLeftIcon, FolderPlusIcon, UploadIcon } from "@/components/icons";
 import FolderIcon from "@/components/folders/FolderIcon";
 import FileCard from "./FileCard";
 
@@ -14,6 +14,11 @@ type Props = {
   tiles: ReactNode;
   hasTiles: boolean;
   gridRef?: Ref<HTMLDivElement>;
+  filesRef?: Ref<HTMLDivElement>;
+  selecting: boolean;
+  checked: Set<string>;
+  onSelectMode: () => void;
+  onToggle: (id: string, range: boolean) => void;
   dropping: boolean;
   onNavigate: (id: string | null) => void;
   onNewFolder: () => void;
@@ -27,7 +32,7 @@ type Props = {
 const hasFiles = (e: React.DragEvent) => Array.from(e.dataTransfer.types).includes("Files");
 
 /** An open folder: where you are, the folders inside, and the files as page previews. */
-export default function FolderView({ gridRef, ...p }: Props) {
+export default function FolderView({ gridRef, filesRef, ...p }: Props) {
   const c = p.contents;
   const parent = c && c.path.length > 1 ? c.path[c.path.length - 2] : null;
 
@@ -84,6 +89,12 @@ export default function FolderView({ gridRef, ...p }: Props) {
           </p>
         </div>
         <div className="tools">
+          {!!c?.files.length && (
+            <button className="sortb" type="button" onClick={p.onSelectMode} aria-pressed={p.selecting}>
+              <CheckCircleIcon />
+              {p.selecting ? "Done" : "Select"}
+            </button>
+          )}
           <button className="sortb" type="button" onClick={p.onNewFolder} disabled={!c}>
             <FolderPlusIcon width={18} height={18} />
             New folder
@@ -120,7 +131,7 @@ export default function FolderView({ gridRef, ...p }: Props) {
             <span className="mono">{c.files.length ? filesLabel(c.files.length) : ""}</span>
           </div>
           {c.files.length ? (
-            <div className="fgrid">
+            <div className="fgrid" ref={filesRef}>
               {c.files.map((f, i) => (
                 <FileCard
                   key={f.id}
@@ -128,6 +139,9 @@ export default function FolderView({ gridRef, ...p }: Props) {
                   thumb={p.store.thumbUrl(f)}
                   onOpen={() => p.onOpenFile(i)}
                   onMenu={(x, y) => p.onFileMenu(f, x, y)}
+                  selecting={p.selecting}
+                  checked={p.checked.has(f.id)}
+                  onToggle={(range) => p.onToggle(f.id, range)}
                 />
               ))}
             </div>

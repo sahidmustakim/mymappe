@@ -169,6 +169,15 @@ export async function webLink(userId: string, id: string) {
   return (await drive<{ webViewLink?: string }>(userId, `/files/${encodeURIComponent(id)}?fields=webViewLink`)).webViewLink ?? null;
 }
 
+/** Deletes for good, skipping Drive's trash, so the storage is freed at once. A file that is already gone counts as deleted. */
+export async function deleteForever(userId: string, id: string) {
+  try {
+    await drive<void>(userId, `/files/${encodeURIComponent(id)}`, { method: "DELETE" });
+  } catch (e) {
+    if (!(e instanceof Error && /\((404|410)\)/.test(e.message))) throw e;
+  }
+}
+
 export function getFile(userId: string, id: string) {
   return drive<DriveFile>(userId, `/files/${encodeURIComponent(id)}?fields=id,name,mimeType,size,parents,trashed`);
 }

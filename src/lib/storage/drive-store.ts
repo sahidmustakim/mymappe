@@ -1,6 +1,6 @@
-import type { FileItem, Folder, FolderContents } from "@/lib/folders";
+import type { FileItem, Folder, FolderContents, TrashItem } from "@/lib/folders";
 import { scanToPdf } from "@/lib/scan";
-import { MAX_UPLOAD_BYTES, formatBytes, isAllowedType } from "@/lib/uploads";
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, formatBytes, mimeOf } from "@/lib/uploads";
 import type { FolderStore, UploadResult } from "./types";
 
 export class StoreError extends Error {}
@@ -64,9 +64,8 @@ export function createDriveStore(): FolderStore {
               after += r.after;
             }
           }
-          const mime = file.type || "application/octet-stream";
-          if (!isAllowedType(mime)) throw new StoreError("Only PDFs and images can be uploaded");
-          if (file.size > MAX_UPLOAD_BYTES) throw new StoreError("Files can be up to 100 MB");
+          const mime = mimeOf(file);
+          if (file.size > MAX_UPLOAD_BYTES) throw new StoreError(`Files can be up to ${MAX_UPLOAD_LABEL}`);
 
           const { url } = await api<{ url: string }>(`/api/folders/${id}/uploads`, {
             method: "POST",
@@ -112,6 +111,18 @@ export function createDriveStore(): FolderStore {
     },
     driveUrl(file) {
       return `/api/files/${file.id}/drive`;
+    },
+    async listTrash() {
+      return (await api<{ items: TrashItem[] }>("/api/trash")).items;
+    },
+    async restore(items) {
+      await api("/api/trash", { method: "POST", body: JSON.stringify({ action: "restore", items }) });
+    },
+    async deleteForever(items) {
+      await api("/api/trash", { method: "POST", body: JSON.stringify({ action: "delete", items }) });
+    },
+    async emptyTrash() {
+      await api("/api/trash", { method: "DELETE" });
     },
   };
 }

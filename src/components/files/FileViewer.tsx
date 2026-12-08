@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { isImage, isPdf, type FileItem } from "@/lib/folders";
+import type { FileItem } from "@/lib/folders";
 import type { FolderStore } from "@/lib/storage/types";
-import { formatBytes } from "@/lib/uploads";
+import { fileKind, formatBytes } from "@/lib/uploads";
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, DownloadIcon, ExternalIcon, MoreIcon } from "@/components/icons";
 import { FileGlyph, fileDate } from "./FileCard";
 
@@ -59,6 +59,9 @@ export default function FileViewer({ store, files, index, onIndex, onClose, onMe
   const thumb = store.thumbUrl(f);
   const thumbOk = brokenThumb !== f.id;
   const loaded = loadedId === f.id;
+  const kind = fileKind(f.mime);
+  // Some photos (HEIC outside Safari) cannot be drawn by the browser; offer them as a download instead.
+  const showImage = kind === "image" && brokenThumb !== `img:${f.id}`;
 
   return (
     <div className="viewer" role="dialog" aria-modal="true" aria-label={f.name}>
@@ -110,16 +113,26 @@ export default function FileViewer({ store, files, index, onIndex, onClose, onMe
         onPointerCancel={() => (swipe.current = null)}
         onClick={(e) => e.target === e.currentTarget && onClose()}
       >
-        {isImage(f.mime) ? (
+        {showImage ? (
           // The file streams from this site (or a local blob in demo mode).
           // eslint-disable-next-line @next/next/no-img-element
-          <img key={f.id} className={`vimg${loaded ? " in" : ""}`} src={url} alt={f.name} onLoad={() => setLoadedId(f.id)} draggable={false} />
-        ) : isPdf(f.mime) && !touch ? (
+          <img key={f.id} className={`vimg${loaded ? " in" : ""}`} src={url} alt={f.name} onLoad={() => setLoadedId(f.id)} onError={() => setBrokenThumb(`img:${f.id}`)} draggable={false} />
+        ) : kind === "pdf" && !touch ? (
           <iframe key={f.id} className="vpdf" src={`${url}#view=FitH`} title={f.name} />
+        ) : kind === "video" ? (
+          <video key={f.id} className="vvid" src={url} controls playsInline preload="metadata" />
+        ) : kind === "audio" ? (
+          <div className="vcard glass">
+            <div className="vprev"><FileGlyph mime={f.mime} name={f.name} /></div>
+            <b>{f.name}</b>
+            <audio key={f.id} src={url} controls preload="metadata" />
+          </div>
+        ) : kind === "text" ? (
+          <TextPreview key={f.id} url={url} csv={/csv|tab-separated/.test(f.mime) || /\.(csv|tsv)$/i.test(f.name)} />
         ) : (
           <div className="vcard glass">
             <div className="vprev">
-              {isPdf(f.mime) && thumb && thumbOk ? (
+              {thumb && thumbOk && kind !== "image" ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={thumb} alt="" onError={() => setBrokenThumb(f.id)} draggable={false} />
               ) : (
@@ -127,9 +140,23 @@ export default function FileViewer({ store, files, index, onIndex, onClose, onMe
               )}
             </div>
             <b>{f.name}</b>
-            <a className="pill dark" href={url} target="_blank" rel="noopener noreferrer">
-              {isPdf(f.mime) ? "Open PDF" : "Open"}
-            </a>
+            {kind === "pdf" ? (
+              <a className="pill dark" href={url} target="_blank" rel="noopener noreferrer">
+                Open PDF
+              </a>
+            ) : (
+              <>
+                <span className="vhint">This kind of file cannot be shown here.</span>
+                <a className="pill dark" href={store.fileUrl(f, true)} download={f.name}>
+                  Download
+                </a>
+                {drive && (
+                  <a className="pill" href={drive} target="_blank" rel="noopener noreferrer">
+                    Open in Google Drive
+                  </a>
+                )}
+              </>
+            )}
           </div>
         )}
         {many && (
@@ -143,6 +170,85 @@ export default function FileViewer({ store, files, index, onIndex, onClose, onMe
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+const PREVIEW_BYTES = 512 * 1024;
+
+/** Splits CSV or TSV into rows, honouring quotes. Enough for a preview, not a full parser. */
+function parseTable(text: string, sep: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch === '"' && text[i + 1] === '"') {
+        cell += '"';
+        i++;
+      }
+      else if (ch === '"') quoted = false;
+      else cell += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === sep) {
+      row.push(cell);
+      cell = "";
+    }
+    else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && text[i + 1] === "\n") i++;
+      row.push(cell);
+      rows.push(row);
+      row = [];
+      cell = "";
+      if (rows.length >= 500) return rows;
+    } else cell += ch;
+  }
+  if (cell || row.length) rows.push([...row, cell]);
+  return rows;
+}
+
+/** Shows the start of a text file, or a CSV as a table. Text is put on the page as text, never as HTML. */
+function TextPreview({ url, csv }: { url: string; csv: boolean }) {
+  const [state, setState] = useState<{ text: string; cut: boolean } | "error" | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch(url, { headers: { range: `bytes=0-${PREVIEW_BYTES - 1}` } })
+      .then(async (r) => {
+        if (!r.ok) throw new Error();
+        const text = await r.text();
+        const total = Number(r.headers.get("content-range")?.split("/")[1]);
+        if (live) setState({ text: text.slice(0, PREVIEW_BYTES), cut: text.length > PREVIEW_BYTES || total > PREVIEW_BYTES });
+      })
+      .catch(() => live && setState("error"));
+    return () => {
+      live = false;
+    };
+  }, [url]);
+
+  if (state === null) return <div className="vtext glass"><p className="mono">Loading…</p></div>;
+  if (state === "error") return <div className="vtext glass"><p>Could not load this file.</p></div>;
+  const rows = csv ? parseTable(state.text, state.text.split("\n", 1)[0].includes("\t") ? "\t" : ",") : null;
+  return (
+    <div className="vtext glass">
+      {rows ? (
+        <div className="vtable">
+          <table>
+            <thead>
+              <tr>{rows[0]?.map((c, i) => <th key={i}>{c}</th>)}</tr>
+            </thead>
+            <tbody>
+              {rows.slice(1).map((r, i) => (
+                <tr key={i}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <pre>{state.text}</pre>
+      )}
+      {(state.cut || (rows && rows.length >= 500)) && <p className="mono vcut">Showing the start of the file. Download it to see everything.</p>}
     </div>
   );
 }

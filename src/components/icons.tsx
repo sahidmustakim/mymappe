@@ -121,3 +121,26 @@ export const UploadIcon = (p: P) => (
     <path d="M12 16V5M7 9.5l5-5 5 5M5 20h14" />
   </svg>
 );
+export const TrashIcon = (p: P) => (
+  <svg width="22" height="22" viewBox="0 0 24 24" strokeWidth={1.9} {...base} aria-hidden {...p}>
+    <path d="M4 7h16M9 7V4.8c0-.4.4-.8.8-.8h4.4c.4 0 .8.4.8.8V7M6.5 7l.9 12.2c.1.9.8 1.8 1.8 1.8h5.6c1 0 1.7-.9 1.8-1.8L17.5 7" />
+  </svg>
+);
+export const RestoreIcon = (p: P) => (
+  <svg width="22" height="22" viewBox="0 0 24 24" strokeWidth={1.9} {...base} aria-hidden {...p}>
+    <path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.5" />
+    <path d="M4 4v4.5h4.5" />
+  </svg>
+);
+export const MoveIcon = (p: P) => (
+  <svg width="22" height="22" viewBox="0 0 24 24" strokeWidth={1.9} {...base} aria-hidden {...p}>
+    <path d="M3 7.5V18a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1h-8l-2-2.5H4a1 1 0 0 0-1 1z" />
+    <path d="M10 13.5h5.5M13 11l2.5 2.5L13 16" />
+  </svg>
+);
+export const CheckCircleIcon = (p: P) => (
+  <svg width="18" height="18" viewBox="0 0 24 24" strokeWidth={2} {...base} aria-hidden {...p}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="m8.5 12.2 2.4 2.4 4.6-4.8" />
+  </svg>
+);

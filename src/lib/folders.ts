@@ -22,6 +22,24 @@ export type FileItem = {
 
 export type Crumb = { id: string; name: string; color: string };
 
+/** Something in the Trash: a file deleted on its own, or a folder with everything inside it. */
+export type TrashItem = {
+  kind: "file" | "folder";
+  id: string;
+  name: string;
+  /** Files: MIME type. Folders: colour. */
+  mime?: string;
+  color?: string;
+  size: number;
+  /** Folders: how many files were inside. */
+  files?: number;
+  deletedAt: number;
+  /** Where it was, for example "Residence / 2026". Empty for the home screen. */
+  from: string;
+};
+
+export const TRASH_DAYS = 30;
+
 /** Everything shown when a folder is open. */
 export type FolderContents = {
   folder: Folder;
