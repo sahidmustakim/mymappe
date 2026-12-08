@@ -1,0 +1,78 @@
+export type Folder = {
+  id: string;
+  name: string;
+  color: string;
+  files: number;
+  starred: boolean;
+  important: boolean;
+  pinned: boolean;
+  createdAt: number;
+};
+
+export type FolderFilter = "all" | "starred" | "important";
+export type FolderSort = "az" | "newest";
+
+export const FOLDER_COLORS: ReadonlyArray<{ name: string; hex: string }> = [
+  { name: "Blue", hex: "#3D7BFA" },
+  { name: "Green", hex: "#4CC764" },
+  { name: "Coral", hex: "#FF5E3A" },
+  { name: "Gold", hex: "#A3925A" },
+  { name: "Teal", hex: "#1E7F8C" },
+  { name: "Violet", hex: "#8B6CF6" },
+  { name: "Pink", hex: "#F2548A" },
+  { name: "Amber", hex: "#F5A524" },
+  { name: "Graphite", hex: "#3A3A3C" },
+];
+
+export const MAX_NAME = 40;
+
+export const isHexColor = (c: unknown): c is string =>
+  typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c);
+
+export const safeColor = (c: unknown) => (isHexColor(c) ? c : FOLDER_COLORS[0].hex);
+
+export const nextColor = (count: number) => FOLDER_COLORS[count % FOLDER_COLORS.length].hex;
+
+export const filesLabel = (n: number) => `${n} ${n === 1 ? "file" : "files"}`;
+
+/** Relative luminance, used to pick readable tab text on a coloured folder. */
+export const luminance = (hex: string) => {
+  const n = parseInt(hex.slice(1), 16);
+  return (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+};
+
+const collator = new Intl.Collator("de", { sensitivity: "base" });
+
+export function sortFolders(list: Folder[], sort: FolderSort) {
+  return [...list].sort(
+    sort === "az" ? (a, b) => collator.compare(a.name, b.name) : (a, b) => b.createdAt - a.createdAt,
+  );
+}
+
+export function visibleFolders(list: Folder[], filter: FolderFilter, query: string, sort: FolderSort) {
+  const q = query.trim().toLowerCase();
+  return sortFolders(
+    list.filter(
+      (f) =>
+        (filter === "all" || (filter === "starred" && f.starred) || (filter === "important" && f.important)) &&
+        f.name.toLowerCase().includes(q),
+    ),
+    sort,
+  );
+}
+
+export const nameTaken = (list: Folder[], name: string, exceptId?: string) =>
+  list.some((f) => f.id !== exceptId && f.name.toLowerCase() === name.toLowerCase());
+
+/** Starter folders for life in Germany. Created once, then fully editable. */
+export const STARTER_FOLDERS: ReadonlyArray<Pick<Folder, "name" | "color" | "pinned" | "important">> = [
+  { name: "Identity", color: "#3D7BFA", pinned: false, important: false },
+  { name: "Residence", color: "#1E7F8C", pinned: true, important: true },
+  { name: "Tax", color: "#A3925A", pinned: true, important: false },
+  { name: "Health", color: "#4CC764", pinned: false, important: false },
+  { name: "Banking", color: "#3A3A3C", pinned: true, important: false },
+  { name: "Education", color: "#8B6CF6", pinned: false, important: false },
+  { name: "Work", color: "#FF5E3A", pinned: false, important: false },
+  { name: "Housing", color: "#F5A524", pinned: false, important: false },
+  { name: "Letters & fines", color: "#F2548A", pinned: false, important: true },
+];
