@@ -46,6 +46,13 @@ When Google Drive support lands, copy `.env.example` to `.env.local` and fill in
 
 Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4. Deployed on Vercel.
 
+## Versions and releases
+
+- `main` is always what runs at https://mymappe.vercel.app.
+- Every change is made on its own branch (`feat/...`, `fix/...`, `chore/...`) and merged through a pull request. Vercel builds a preview link for each pull request, so a change can be tried before it goes live.
+- Each finished step gets a version tag (`v0.1.0`, `v0.2.0`, ...) and a [GitHub release](https://github.com/sahidmustakim/mymappe/releases). What changed is listed in [CHANGELOG.md](CHANGELOG.md).
+- Older versions are never lost: check out a tag (`git checkout v0.1.0`), or roll the live site back to an earlier deployment in Vercel with one click.
+
 ## Contributing
 
 Issues and pull requests are welcome. Please report security problems privately, as described in [SECURITY.md](SECURITY.md).
