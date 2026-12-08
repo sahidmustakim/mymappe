@@ -19,6 +19,9 @@ Every copy is separate: your copy, your Google Drive, your database, your keys. 
 | F-4 | Camera scans are turned into a small, sharp PDF in the browser (300 DPI). A switch keeps the original photo instead. |
 | F-5 | Show how much Google Drive storage is used. |
 | F-6 | Without any keys, run as a demo that saves folders in the browser only. |
+| F-7 | Open a folder to see its subfolders and files. Folders can hold folders, up to 12 levels deep. |
+| F-8 | Open PDFs and photos in a full-screen viewer, download them, or open them in Google Drive. Rename, move and delete files (with Undo). |
+| F-9 | Upload a whole folder with its subfolders. The same structure is created in Drive. Uploading on the home screen asks which folder the files go into. |
 
 ### 1.2 Quality and security requirements
 
@@ -30,6 +33,7 @@ Every copy is separate: your copy, your Google Drive, your database, your keys. 
 | S-4 | Sign-in uses PKCE and a random state value. |
 | S-5 | No secrets in the repository. All keys live in environment variables. |
 | S-6 | Strict security headers on every page (CSP, HSTS, no framing). |
+| S-7 | Files are streamed through Mappe's server after a session check. The browser never gets Drive file ids or links, and only PDFs and images are shown inline; anything else is downloaded. Only Mappe itself may frame a file. |
 | P-1 | Files go straight from the browser to Google Drive, so large files never pass through the server. |
 
 ### 1.3 How the parts fit together

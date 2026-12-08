@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { FOLDER_COLORS, type Folder } from "@/lib/folders";
 
-export type MenuAction = "rename" | "star" | "pin" | "important" | "delete";
+export type MenuAction = "open" | "rename" | "star" | "pin" | "important" | "delete";
 export type ShareWindow = { key: string; label: string };
 
 export const SHARE_WINDOWS: ShareWindow[] = [
@@ -21,9 +21,11 @@ type Props = {
   onColor: (hex: string) => void;
   onShare: (w: ShareWindow) => void;
   onClose: () => void;
+  /** Pin, star and important only apply to folders on the home screen. */
+  nested?: boolean;
 };
 
-export default function FolderMenu({ folder: f, x, y, onAction, onColor, onShare, onClose }: Props) {
+export default function FolderMenu({ folder: f, x, y, onAction, onColor, onShare, onClose, nested }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: x, top: y });
 
@@ -58,19 +60,26 @@ export default function FolderMenu({ folder: f, x, y, onAction, onColor, onShare
 
   return (
     <div ref={ref} className="menu glass" role="menu" aria-label={`${f.name} actions`} style={pos}>
+      <button role="menuitem" onClick={() => onAction("open")}>
+        Open<kbd>↵</kbd>
+      </button>
       <button role="menuitem" onClick={() => onAction("rename")}>
         Rename<kbd>Double-tap</kbd>
       </button>
-      <button role="menuitem" onClick={() => onAction("star")}>
-        {f.starred ? "Unstar" : "Star"}
-        <kbd>S</kbd>
-      </button>
-      <button role="menuitem" onClick={() => onAction("pin")}>
-        {f.pinned ? "Unpin from shelf" : "Pin to shelf"}
-      </button>
-      <button role="menuitem" onClick={() => onAction("important")}>
-        {f.important ? "Remove important" : "Mark as important"}
-      </button>
+      {!nested && (
+        <>
+          <button role="menuitem" onClick={() => onAction("star")}>
+            {f.starred ? "Unstar" : "Star"}
+            <kbd>S</kbd>
+          </button>
+          <button role="menuitem" onClick={() => onAction("pin")}>
+            {f.pinned ? "Unpin from shelf" : "Pin to shelf"}
+          </button>
+          <button role="menuitem" onClick={() => onAction("important")}>
+            {f.important ? "Remove important" : "Mark as important"}
+          </button>
+        </>
+      )}
       <hr />
       <div className="ml">Colour</div>
       <div className="dots" role="radiogroup" aria-label="Folder colour">

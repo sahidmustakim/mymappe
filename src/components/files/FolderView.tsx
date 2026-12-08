@@ -1,0 +1,148 @@
+"use client";
+
+import { Fragment, type ReactNode, type Ref } from "react";
+import { filesLabel, type FileItem, type FolderContents } from "@/lib/folders";
+import type { FolderStore } from "@/lib/storage/types";
+import { ChevronLeftIcon, FolderPlusIcon, UploadIcon } from "@/components/icons";
+import FolderIcon from "@/components/folders/FolderIcon";
+import FileCard from "./FileCard";
+
+type Props = {
+  store: FolderStore;
+  contents: FolderContents | null;
+  /** Subfolder tiles, drawn by the dashboard so they behave exactly like the ones at home. */
+  tiles: ReactNode;
+  hasTiles: boolean;
+  gridRef?: Ref<HTMLDivElement>;
+  dropping: boolean;
+  onNavigate: (id: string | null) => void;
+  onNewFolder: () => void;
+  onAdd: () => void;
+  onOpenFile: (index: number) => void;
+  onFileMenu: (file: FileItem, x: number, y: number) => void;
+  onDragState: (on: boolean) => void;
+  onDrop: (dt: DataTransfer) => void;
+};
+
+const hasFiles = (e: React.DragEvent) => Array.from(e.dataTransfer.types).includes("Files");
+
+/** An open folder: where you are, the folders inside, and the files as page previews. */
+export default function FolderView({ gridRef, ...p }: Props) {
+  const c = p.contents;
+  const parent = c && c.path.length > 1 ? c.path[c.path.length - 2] : null;
+
+  return (
+    <main
+      className={`wrap fv${p.dropping ? " drop" : ""}`}
+      onDragOver={(e) => {
+        if (!hasFiles(e)) return;
+        e.preventDefault();
+        p.onDragState(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) p.onDragState(false);
+      }}
+      onDrop={(e) => {
+        if (!hasFiles(e)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        p.onDragState(false);
+        p.onDrop(e.dataTransfer);
+      }}
+    >
+      <nav className="crumbs" aria-label="Folder path">
+        <button type="button" className="back glass" onClick={() => p.onNavigate(parent?.id ?? null)} aria-label={`Back to ${parent?.name ?? "Home"}`}>
+          <ChevronLeftIcon />
+        </button>
+        <ol>
+          <li>
+            <button type="button" onClick={() => p.onNavigate(null)}>Home</button>
+          </li>
+          {c?.path.map((x, i) => (
+            <Fragment key={x.id}>
+              <li aria-hidden className="sep">/</li>
+              <li>
+                {i === c.path.length - 1 ? (
+                  <span aria-current="page">{x.name}</span>
+                ) : (
+                  <button type="button" onClick={() => p.onNavigate(x.id)}>{x.name}</button>
+                )}
+              </li>
+            </Fragment>
+          ))}
+        </ol>
+      </nav>
+
+      <section className="fvh">
+        <div className="ring">
+          <FolderIcon color={c?.folder.color ?? "#3D7BFA"} />
+        </div>
+        <div className="fvt">
+          <h1>{c?.folder.name ?? " "}</h1>
+          <p className="mono">
+            {c ? `${filesLabel(c.files.length)}${c.folders.length ? ` · ${c.folders.length} ${c.folders.length === 1 ? "folder" : "folders"}` : ""}` : "Opening…"}
+          </p>
+        </div>
+        <div className="tools">
+          <button className="sortb" type="button" onClick={p.onNewFolder} disabled={!c}>
+            <FolderPlusIcon width={18} height={18} />
+            New folder
+          </button>
+          <button className="pill dark" type="button" onClick={p.onAdd} disabled={!c}>
+            <UploadIcon />
+            Add files
+          </button>
+        </div>
+      </section>
+
+      {!c ? (
+        <div className="fgrid">
+          {Array.from({ length: 6 }, (_, i) => (
+            <div key={i} className="fcard ghost" aria-hidden>
+              <div className="thumb" />
+              <div className="fmeta"><b>&nbsp;</b><span className="mono">&nbsp;</span></div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <>
+          {p.hasTiles && (
+            <>
+              <div className="sh">
+                <h2>Folders</h2>
+                <span className="mono">{c.folders.length}</span>
+              </div>
+              <div className="tiles sub" ref={gridRef}>{p.tiles}</div>
+            </>
+          )}
+          <div className="sh">
+            <h2>Files</h2>
+            <span className="mono">{c.files.length ? filesLabel(c.files.length) : ""}</span>
+          </div>
+          {c.files.length ? (
+            <div className="fgrid">
+              {c.files.map((f, i) => (
+                <FileCard
+                  key={f.id}
+                  file={f}
+                  thumb={p.store.thumbUrl(f)}
+                  onOpen={() => p.onOpenFile(i)}
+                  onMenu={(x, y) => p.onFileMenu(f, x, y)}
+                />
+              ))}
+            </div>
+          ) : (
+            <button type="button" className="emptyf" onClick={p.onAdd}>
+              <UploadIcon width={26} height={26} />
+              <b>No files here yet</b>
+              <span>Drop files or a whole folder here, or tap to add.</span>
+            </button>
+          )}
+        </>
+      )}
+      <div className="dropveil" aria-hidden>
+        <span className="glass">Drop to add to {c?.folder.name ?? "this folder"}</span>
+      </div>
+    </main>
+  );
+}

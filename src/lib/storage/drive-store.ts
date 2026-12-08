@@ -1,4 +1,4 @@
-import type { Folder } from "@/lib/folders";
+import type { FileItem, Folder, FolderContents } from "@/lib/folders";
 import { scanToPdf } from "@/lib/scan";
 import { MAX_UPLOAD_BYTES, formatBytes, isAllowedType } from "@/lib/uploads";
 import type { FolderStore, UploadResult } from "./types";
@@ -33,11 +33,17 @@ export function createDriveStore(): FolderStore {
     async list() {
       return (await api<{ folders: Folder[] }>("/api/folders")).folders;
     },
+    open(id) {
+      return api<FolderContents>(`/api/folders/${id}`);
+    },
     async upsert(folder) {
       await api(`/api/folders/${folder.id}`, { method: "PUT", body: JSON.stringify(folder) });
     },
     async remove(id) {
       await api(`/api/folders/${id}`, { method: "DELETE" });
+    },
+    async ensureFolder(parentId, name, color) {
+      return (await api<{ folder: Folder }>("/api/folders", { method: "POST", body: JSON.stringify({ parentId, name, color }) })).folder;
     },
     async addFiles(id, files, options = {}): Promise<UploadResult> {
       let count = 0;
@@ -45,6 +51,7 @@ export function createDriveStore(): FolderStore {
       let failed = 0;
       let before = 0;
       let after = 0;
+      const added: FileItem[] = [];
       for (const [i, original] of files.entries()) {
         options.onProgress?.(i, files.length);
         try {
@@ -69,11 +76,12 @@ export function createDriveStore(): FolderStore {
           const put = await fetch(url, { method: "PUT", headers: { "content-type": mime }, body: file });
           if (!put.ok) throw new StoreError("Google Drive did not accept the file");
           const created = (await put.json()) as { id: string };
-          const r = await api<{ files: number }>(`/api/folders/${id}/files`, {
+          const r = await api<{ files: number; file: FileItem | null }>(`/api/folders/${id}/files`, {
             method: "POST",
             body: JSON.stringify({ driveId: created.id }),
           });
           count = r.files;
+          if (r.file) added.push(r.file);
           saved++;
         } catch (e) {
           if (e instanceof StoreError && e.message === "Signed out") throw e;
@@ -82,7 +90,28 @@ export function createDriveStore(): FolderStore {
       }
       options.onProgress?.(files.length, files.length);
       const note = before > after ? `scan ${formatBytes(before)} → ${formatBytes(after)}` : undefined;
-      return { files: count, saved, failed, note };
+      return { files: count, saved, failed, added, note };
+    },
+    async renameFile(id, name) {
+      return (await api<{ file: FileItem }>(`/api/files/${id}`, { method: "PATCH", body: JSON.stringify({ name }) })).file;
+    },
+    async moveFile(id, folderId) {
+      return (await api<{ file: FileItem }>(`/api/files/${id}`, { method: "PATCH", body: JSON.stringify({ folderId }) })).file;
+    },
+    async removeFile(id) {
+      await api(`/api/files/${id}`, { method: "DELETE" });
+    },
+    async restoreFile(id) {
+      await api(`/api/files/${id}`, { method: "PATCH", body: JSON.stringify({ restore: true }) });
+    },
+    fileUrl(file, download) {
+      return `/api/files/${file.id}/content${download ? "?download=1" : ""}`;
+    },
+    thumbUrl(file) {
+      return `/api/files/${file.id}/thumb`;
+    },
+    driveUrl(file) {
+      return `/api/files/${file.id}/drive`;
     },
   };
 }

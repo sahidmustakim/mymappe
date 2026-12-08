@@ -54,3 +54,70 @@ export const UserIcon = (p: P) => (
     <path d="M4 20c1.5-4 4.5-5.5 8-5.5s6.5 1.5 8 5.5" />
   </svg>
 );
+export const ChevronLeftIcon = (p: P) => (
+  <svg width="22" height="22" viewBox="0 0 24 24" strokeWidth={2.2} {...base} aria-hidden {...p}>
+    <path d="m15 5-7 7 7 7" />
+  </svg>
+);
+export const ChevronRightIcon = (p: P) => (
+  <svg width="22" height="22" viewBox="0 0 24 24" strokeWidth={2.2} {...base} aria-hidden {...p}>
+    <path d="m9 5 7 7-7 7" />
+  </svg>
+);
+export const CloseIcon = (p: P) => (
+  <svg width="20" height="20" viewBox="0 0 24 24" strokeWidth={2.2} {...base} aria-hidden {...p}>
+    <path d="M6 6l12 12M18 6 6 18" />
+  </svg>
+);
+export const DownloadIcon = (p: P) => (
+  <svg width="20" height="20" viewBox="0 0 24 24" strokeWidth={2} {...base} aria-hidden {...p}>
+    <path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" />
+  </svg>
+);
+export const ExternalIcon = (p: P) => (
+  <svg width="20" height="20" viewBox="0 0 24 24" strokeWidth={2} {...base} aria-hidden {...p}>
+    <path d="M14 5h5v5M19 5l-8 8M17 14v5H5V7h5" />
+  </svg>
+);
+export const DocIcon = (p: P) => (
+  <svg width="24" height="24" viewBox="0 0 24 24" strokeWidth={1.8} {...base} aria-hidden {...p}>
+    <path d="M7 3h7l5 5v13H7z" />
+    <path d="M14 3v5h5" />
+  </svg>
+);
+export const FilesIcon = (p: P) => (
+  <svg width="24" height="24" viewBox="0 0 24 24" strokeWidth={1.9} {...base} aria-hidden {...p}>
+    <path d="M8 3h6l4 4v10H8z" />
+    <path d="M14 3v4h4M5 7v14h10" />
+  </svg>
+);
+export const FolderUpIcon = (p: P) => (
+  <svg width="24" height="24" viewBox="0 0 24 24" strokeWidth={1.9} {...base} aria-hidden {...p}>
+    <path d="M3 7.5V18a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1h-8l-2-2.5H4a1 1 0 0 0-1 1z" />
+    <path d="M12 16v-5M9.5 13.2 12 10.7l2.5 2.5" />
+  </svg>
+);
+export const FolderPlusIcon = (p: P) => (
+  <svg width="24" height="24" viewBox="0 0 24 24" strokeWidth={1.9} {...base} aria-hidden {...p}>
+    <path d="M3 7.5V18a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1h-8l-2-2.5H4a1 1 0 0 0-1 1z" />
+    <path d="M12 10.5v6M9 13.5h6" />
+  </svg>
+);
+export const PhotoIcon = (p: P) => (
+  <svg width="24" height="24" viewBox="0 0 24 24" strokeWidth={1.9} {...base} aria-hidden {...p}>
+    <rect x="3.5" y="5" width="17" height="14" rx="2.5" />
+    <circle cx="9" cy="10" r="1.6" />
+    <path d="m4 17 5-4.5 4 3.5 3-2.5 4 3.5" />
+  </svg>
+);
+export const ScanIcon = (p: P) => (
+  <svg width="24" height="24" viewBox="0 0 24 24" strokeWidth={1.9} {...base} aria-hidden {...p}>
+    <path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16" />
+    <path d="M7.5 12h9" />
+  </svg>
+);
+export const UploadIcon = (p: P) => (
+  <svg width="18" height="18" viewBox="0 0 24 24" strokeWidth={2.1} {...base} aria-hidden {...p}>
+    <path d="M12 16V5M7 9.5l5-5 5 5M5 20h14" />
+  </svg>
+);

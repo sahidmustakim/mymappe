@@ -6,6 +6,24 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-08
+
+### Added
+- Open a folder: tap it to see what is inside, with a path at the top (Home / Residence / 2026). Back, reload and links keep you in the folder.
+- Folders inside folders. Create them from the folder screen or the + menu.
+- Files show as page previews with name, size and date.
+- Full-screen viewer for PDFs and photos. Arrow keys or a swipe move between files. Download, open in Google Drive, rename, move and delete from the viewer or a long-press.
+- Upload a whole folder, subfolders included. Drop it anywhere or choose Folder in the + menu. Uploading the same folder again adds to it instead of making a copy.
+- A + button on phones opens one menu for Files, Photos, Scan, Folder and New folder.
+
+### Changed
+- Uploads no longer go to whichever folder happened to be selected. Inside a folder they go there; on the home screen Mappe asks which folder.
+- Tap opens a folder, double-tap still renames. Enter opens the selected folder, F2 renames.
+- Files that are not PDFs or images are skipped with a note, instead of counted as failed.
+
+### Security
+- File content and previews stream through Mappe after a session check; Drive ids never reach the browser.
+
 ## [0.2.0] - 2026-12-08
 
 ### Added

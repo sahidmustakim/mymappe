@@ -41,6 +41,10 @@ const SCHEMA = [
      created_at timestamptz not null default now()
    )`,
   `create index if not exists files_folder_idx on files (folder_id)`,
+  // v0.3: folders inside folders, and files that can be deleted with Undo.
+  `alter table folders add column if not exists parent_id uuid references folders(id) on delete cascade`,
+  `create index if not exists folders_parent_idx on folders (parent_id)`,
+  `alter table files add column if not exists deleted_at timestamptz`,
 ];
 
 let client: NeonQueryFunction<false, false> | null = null;

@@ -8,11 +8,11 @@ type Props = {
   dropping: string | null;
   onOpen: (id: string) => void;
   onDragState: (id: string | null) => void;
-  onDropFiles: (id: string, files: File[]) => void;
+  onDropData: (id: string, dt: DataTransfer) => void;
 };
 
 /** Pinned folders drawn as physical tabbed folders that tip open on hover or while files hover over them. */
-export default function PinnedShelf({ folders, dropping, onOpen, onDragState, onDropFiles }: Props) {
+export default function PinnedShelf({ folders, dropping, onOpen, onDragState, onDropData }: Props) {
   const pinned = sortFolders(
     folders.filter((f) => f.pinned),
     "az",
@@ -41,7 +41,7 @@ export default function PinnedShelf({ folders, dropping, onOpen, onDragState, on
             e.preventDefault();
             e.stopPropagation();
             onDragState(null);
-            onDropFiles(f.id, Array.from(e.dataTransfer.files));
+            onDropData(f.id, e.dataTransfer);
           }}
         >
           <span className="bk" />
