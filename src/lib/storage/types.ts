@@ -1,14 +1,22 @@
 import type { Folder } from "@/lib/folders";
 
+export type UploadOptions = {
+  /** Photos from the camera are turned into a compact PDF unless keepOriginal is set. */
+  scan?: boolean;
+  keepOriginal?: boolean;
+  onProgress?: (done: number, total: number) => void;
+};
+
+export type UploadResult = { files: number; saved: number; failed: number; note?: string };
+
 /**
- * Where folders and files are kept. The UI only talks to this interface, so
- * Google Drive, OneDrive or Dropbox can be plugged in without touching components.
+ * Where folders live. The demo store keeps them in this browser;
+ * the Google Drive store talks to the server, which keeps Drive and the database in step.
  */
 export interface FolderStore {
   readonly kind: "demo" | "google-drive";
   list(): Promise<Folder[]>;
   upsert(folder: Folder): Promise<void>;
   remove(id: string): Promise<void>;
-  /** Adds files to a folder and returns the folder's new file count. */
-  addFiles(id: string, files: File[]): Promise<number>;
+  addFiles(id: string, files: File[], options?: UploadOptions): Promise<UploadResult>;
 }

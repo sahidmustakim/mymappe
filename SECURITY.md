@@ -8,13 +8,16 @@ Mappe holds personal documents, so security is part of the design, not an add-on
 |---|---|---|
 | Your Google Drive | All files, in a `Mappe` folder | Files outside that folder (the app uses the `drive.file` scope only) |
 | Vercel (your deployment) | The app, secrets as environment variables | Your files |
-| Neon Postgres | Profile, links, share cards. Sensitive fields encrypted with AES-256-GCM | File contents |
+| Neon Postgres | Folder names, file list, profile, links, share cards. The Google refresh token and other sensitive fields are encrypted with AES-256-GCM | File contents |
 | This GitHub repo | Code and docs | Keys, tokens, uploads or personal data |
 | AI providers (optional) | Only the snippets a question needs, with IDs masked | Whole folders |
 
 ## Rules the code follows
 
-- Only accounts listed in `ALLOWED_EMAILS` can sign in to a deployment.
+- Only accounts listed in `ALLOWED_EMAILS` can sign in to a deployment. Other accounts' Google access is revoked immediately and nothing is stored.
+- Sign-in uses OAuth with PKCE and a random state. The session lives in an encrypted, `HttpOnly`, `Secure`, `SameSite=Lax` cookie.
+- Every request that changes data must come from the same site (Origin check).
+- Uploads go from the browser straight to Google Drive through a one-time upload address. The server checks each new file with Google before recording it.
 - Secrets come from environment variables only. `.env*` files are git-ignored, except `.env.example`.
 - Share links use long random tokens stored as hashes. Expiry, PIN, freeze and revoke are checked on the server for every view.
 - Viewers of a share link never receive a Drive link or file id; the server streams the file.
@@ -23,7 +26,7 @@ Mappe holds personal documents, so security is part of the design, not an add-on
 
 ## Planned hardening
 
-- Nonce-based Content Security Policy once authenticated pages are dynamic (step 1).
+- Nonce-based Content Security Policy for scripts.
 - Rate limits on sign-in, share-link PINs and AI endpoints.
 
 ## Reporting a vulnerability
