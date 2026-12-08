@@ -17,7 +17,9 @@ type Props = {
   onRename: (id: string, name: string, fromBlur: boolean) => boolean;
   onCancelRename: () => void;
   onDragState: (id: string | null) => void;
-  onDropFiles: (id: string, files: File[]) => void;
+  /** Gets the whole DataTransfer, so dropped folders keep their structure. */
+  onDropData: (id: string, dt: DataTransfer) => void;
+  showStar?: boolean;
 };
 
 const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer.types).includes("Files");
@@ -87,11 +89,12 @@ export default function FolderTile(p: Props) {
         e.preventDefault();
         e.stopPropagation();
         p.onDragState(null);
-        p.onDropFiles(f.id, Array.from(e.dataTransfer.files));
+        p.onDropData(f.id, e.dataTransfer);
       }}
     >
       <FolderIcon color={f.color} />
       <div className="tact">
+        {p.showStar !== false && (
         <button
           type="button"
           className="ib star"
@@ -101,6 +104,7 @@ export default function FolderTile(p: Props) {
         >
           <StarIcon />
         </button>
+        )}
         <button
           type="button"
           className="ib"

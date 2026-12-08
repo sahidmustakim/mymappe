@@ -1,4 +1,4 @@
-import type { Folder } from "@/lib/folders";
+import type { FileItem, Folder, FolderContents } from "@/lib/folders";
 
 export type UploadOptions = {
   /** Photos from the camera are turned into a compact PDF unless keepOriginal is set. */
@@ -7,7 +7,7 @@ export type UploadOptions = {
   onProgress?: (done: number, total: number) => void;
 };
 
-export type UploadResult = { files: number; saved: number; failed: number; note?: string };
+export type UploadResult = { files: number; saved: number; failed: number; added: FileItem[]; note?: string };
 
 /**
  * Where folders live. The demo store keeps them in this browser;
@@ -15,8 +15,22 @@ export type UploadResult = { files: number; saved: number; failed: number; note?
  */
 export interface FolderStore {
   readonly kind: "demo" | "google-drive";
+  /** Folders on the home screen. */
   list(): Promise<Folder[]>;
+  /** An open folder with its path, subfolders and files. */
+  open(id: string): Promise<FolderContents>;
   upsert(folder: Folder): Promise<void>;
   remove(id: string): Promise<void>;
+  /** The folder with this name inside parentId (null: home), created if missing. */
+  ensureFolder(parentId: string | null, name: string, color: string): Promise<Folder>;
   addFiles(id: string, files: File[], options?: UploadOptions): Promise<UploadResult>;
+  renameFile(id: string, name: string): Promise<FileItem>;
+  moveFile(id: string, folderId: string): Promise<FileItem>;
+  removeFile(id: string): Promise<void>;
+  restoreFile(id: string): Promise<void>;
+  /** Address to show or download the file. */
+  fileUrl(file: FileItem, download?: boolean): string;
+  thumbUrl(file: FileItem): string | null;
+  /** Address that opens the file in Google Drive, if it lives there. */
+  driveUrl(file: FileItem): string | null;
 }

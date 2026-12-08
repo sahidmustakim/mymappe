@@ -4,7 +4,7 @@ Your papers, your links and your share cards, kept in **your own Google Drive**.
 
 Mappe is a free, open-source personal document vault. Snap or upload a letter, give it a name, and it lands in the right folder of your own Drive. Share any part of it as a bank-card style link or QR code that expires when you say.
 
-> **Status:** v0.2.0. Google sign-in and real Drive storage work. Profile, share cards and AI come next. Mappe is built to be **self-hosted**: each person runs a private copy for their own documents. Follow the [setup guide](docs/SETUP.md).
+> **Status:** v0.3.0. Google sign-in, real Drive storage, folders inside folders and a built-in file viewer work. Profile, share cards and AI come next. Mappe is built to be **self-hosted**: each person runs a private copy for their own documents. Follow the [setup guide](docs/SETUP.md).
 
 ## Features
 
@@ -12,6 +12,7 @@ Mappe is a free, open-source personal document vault. Snap or upload a letter, g
 |---|---|---|
 | 1 | Folders: liquid-glass design, inline naming that glides into place, double-tap rename, colours, star, pin, important, drop or paste files | Done |
 | 1 | Google sign-in with an email allowlist, files stored in your Drive, camera scans saved as compact PDFs | Done (v0.2.0) |
+| 1 | Open folders, folders inside folders, full-screen viewer for PDFs and photos, rename, move and delete files, upload whole folders, a + menu on phones | Done (v0.3.0) |
 | 2 | Profile with multi-country phone numbers, IDs, insurance, bank, education, jobs | Planned |
 | 2 | Public profile card (like Linktree) with QR, Generate and Freeze | Planned |
 | 3 | Bank-card style share cards with colours, themes, notes, expiry, PIN, revoke; QR scanner | Planned |

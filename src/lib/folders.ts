@@ -7,6 +7,27 @@ export type Folder = {
   important: boolean;
   pinned: boolean;
   createdAt: number;
+  /** The folder this one sits in. Missing or null for folders on the home screen. */
+  parentId?: string | null;
+};
+
+/** A document stored in a folder. The Drive id never reaches the browser. */
+export type FileItem = {
+  id: string;
+  name: string;
+  mime: string;
+  size: number;
+  createdAt: number;
+};
+
+export type Crumb = { id: string; name: string; color: string };
+
+/** Everything shown when a folder is open. */
+export type FolderContents = {
+  folder: Folder;
+  path: Crumb[];
+  folders: Folder[];
+  files: FileItem[];
 };
 
 export type FolderFilter = "all" | "starred" | "important";
@@ -63,6 +84,9 @@ export function visibleFolders(list: Folder[], filter: FolderFilter, query: stri
 
 export const nameTaken = (list: Folder[], name: string, exceptId?: string) =>
   list.some((f) => f.id !== exceptId && f.name.toLowerCase() === name.toLowerCase());
+
+export const isImage = (mime: string) => mime.startsWith("image/");
+export const isPdf = (mime: string) => mime === "application/pdf";
 
 /** Starter folders for life in Germany. Created once, then fully editable. */
 export const STARTER_FOLDERS: ReadonlyArray<Pick<Folder, "name" | "color" | "pinned" | "important">> = [

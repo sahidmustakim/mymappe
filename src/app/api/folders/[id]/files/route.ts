@@ -20,8 +20,8 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/folders/[id
     if (!parent || f.trashed || !f.parents?.includes(parent)) {
       return NextResponse.json({ error: "That file is not in this folder" }, { status: 400 });
     }
-    const files = await recordFile(user.id, id, { driveId: f.id, name: f.name, mime: f.mimeType, size: Number(f.size) || 0 });
-    return NextResponse.json({ files });
+    const r = await recordFile(user.id, id, { driveId: f.id, name: f.name, mime: f.mimeType, size: Number(f.size) || 0 });
+    return NextResponse.json(r);
   } catch (e) {
     return apiError(e);
   }

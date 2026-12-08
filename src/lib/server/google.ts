@@ -122,8 +122,51 @@ export function createFolder(userId: string, name: string, parent: string | null
   });
 }
 
-export function updateFile(userId: string, id: string, patch: { name?: string; folderColorRgb?: string; trashed?: boolean }) {
-  return drive<DriveFile>(userId, `/files/${encodeURIComponent(id)}?fields=id`, { method: "PATCH", body: JSON.stringify(patch) });
+export function updateFile(
+  userId: string,
+  id: string,
+  patch: { name?: string; folderColorRgb?: string; trashed?: boolean },
+  move?: { from: string; to: string },
+) {
+  const q = new URLSearchParams({ fields: "id" });
+  if (move) {
+    q.set("addParents", move.to);
+    q.set("removeParents", move.from);
+  }
+  return drive<DriveFile>(userId, `/files/${encodeURIComponent(id)}?${q}`, { method: "PATCH", body: JSON.stringify(patch) });
+}
+
+/**
+ * Fetches a file's bytes from Drive as the user and hands back Google's response untouched,
+ * so the caller can stream it on. Range requests pass through for large PDFs.
+ */
+export async function fileMedia(userId: string, id: string, range?: string | null): Promise<Response> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const token = await accessToken(userId);
+    const res = await fetch(`${DRIVE}/files/${encodeURIComponent(id)}?alt=media`, {
+      headers: { authorization: `Bearer ${token}`, ...(range ? { range } : {}) },
+      cache: "no-store",
+    });
+    if (res.status === 401 && attempt === 0) {
+      tokenCache.delete(userId);
+      continue;
+    }
+    return res;
+  }
+  throw new ReauthRequired("Google access was rejected");
+}
+
+/** A small preview image made by Drive, or null while Drive has none yet. */
+export async function thumbnail(userId: string, id: string, size = 480): Promise<Response | null> {
+  const f = await drive<{ thumbnailLink?: string }>(userId, `/files/${encodeURIComponent(id)}?fields=thumbnailLink`);
+  if (!f.thumbnailLink) return null;
+  const url = f.thumbnailLink.replace(/=s\d+$/, `=s${size}`);
+  const res = await fetch(url, { headers: { authorization: `Bearer ${await accessToken(userId)}` }, cache: "no-store" });
+  return res.ok ? res : null;
+}
+
+export async function webLink(userId: string, id: string) {
+  return (await drive<{ webViewLink?: string }>(userId, `/files/${encodeURIComponent(id)}?fields=webViewLink`)).webViewLink ?? null;
 }
 
 export function getFile(userId: string, id: string) {

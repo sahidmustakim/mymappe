@@ -10,6 +10,8 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://*.googleusercontent.com",
   "font-src 'self'",
+  // The file viewer frames PDFs from this site (and from memory in demo mode), nothing else.
+  "frame-src 'self' blob:",
   // Uploads go from the browser straight to Google Drive's upload endpoint.
   `connect-src 'self' https://www.googleapis.com${isDev ? " ws:" : ""}`,
   "frame-ancestors 'none'",
@@ -41,7 +43,19 @@ const nextConfig: NextConfig = {
     },
   },
   async headers() {
-    return [{ source: "/(.*)", headers: securityHeaders }];
+    return [
+      // Every page and API answer, except file content, which the app shows in its own viewer.
+      { source: "/((?!api/files/[^/]+/content$).*)", headers: securityHeaders },
+      {
+        // File content may be framed by Mappe itself (the PDF viewer), never by another site.
+        source: "/api/files/:id/content",
+        headers: [
+          { key: "Content-Security-Policy", value: "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'self'" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          ...securityHeaders.filter((h) => !["Content-Security-Policy", "X-Frame-Options"].includes(h.key)),
+        ],
+      },
+    ];
   },
 };
 

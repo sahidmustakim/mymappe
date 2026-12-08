@@ -1,29 +1,45 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   filesLabel,
   nameTaken,
   nextColor,
   visibleFolders,
+  type Crumb,
+  type FileItem,
   type Folder,
+  type FolderContents,
   type FolderFilter,
   type FolderSort,
 } from "@/lib/folders";
+import { fromDrop, fromFolderInput, uploadTree, withType, type PickedFile } from "@/lib/folder-upload";
 import { createDemoStore } from "@/lib/storage/demo-store";
 import { createDriveStore } from "@/lib/storage/drive-store";
 import type { FolderStore } from "@/lib/storage/types";
-import { formatBytes } from "@/lib/uploads";
-import { CameraIcon, HomeIcon, LinkIcon, PlusIcon, SearchIcon, SortIcon, UserIcon } from "@/components/icons";
+import { cleanFileName, formatBytes, isAllowedType } from "@/lib/uploads";
+import { CameraIcon, HomeIcon, LinkIcon, PlusIcon, SearchIcon, SortIcon, UploadIcon, UserIcon } from "@/components/icons";
 import FolderIcon from "@/components/folders/FolderIcon";
 import FolderTile from "@/components/folders/FolderTile";
 import FolderMenu, { type MenuAction, type ShareWindow } from "@/components/folders/FolderMenu";
 import NameField from "@/components/folders/NameField";
 import PinnedShelf from "@/components/folders/PinnedShelf";
+import AddSheet, { type AddKind } from "@/components/files/AddSheet";
+import FileViewer from "@/components/files/FileViewer";
+import FolderPicker from "@/components/files/FolderPicker";
+import FolderView from "@/components/files/FolderView";
+import Menu from "@/components/files/Menu";
+import Sheet from "@/components/files/Sheet";
 
 type Toast = { id: number; msg: string; undo?: () => void };
+type Picker = { title: string; action: string; current?: string | null; start?: Crumb[]; onPick: (c: Crumb) => void };
 
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const folderFromUrl = () => {
+  const f = new URLSearchParams(window.location.search).get("f");
+  return f && UUID.test(f) ? f : null;
+};
 
 export type DashboardUser = { name: string; email: string; picture: string | null };
 
@@ -49,13 +65,30 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
   const [toast, setToast] = useState<Toast | null>(null);
   const [greeting, setGreeting] = useState("Hello");
 
+  /* v0.3: open folders, files, the add sheet and pickers. */
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [view, setView] = useState<FolderContents | null>(null);
+  const [viewer, setViewer] = useState<number | null>(null);
+  const [sheet, setSheet] = useState(false);
+  const [picker, setPicker] = useState<Picker | null>(null);
+  const [fileMenu, setFileMenu] = useState<{ file: FileItem; x: number; y: number } | null>(null);
+  const [renaming, setRenaming] = useState<FileItem | null>(null);
+
   const grid = useRef<HTMLDivElement>(null);
   const trayRef = useRef<HTMLElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const photoInput = useRef<HTMLInputElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
+  const folderInput = useRef<HTMLInputElement>(null);
   const before = useRef<Map<string, DOMRect> | null>(null);
   const arriving = useRef<string | null>(null);
   const lastTap = useRef<{ id: string | null; t: number }>({ id: null, t: 0 });
+  const openTimer = useRef(0);
+  const openRef = useRef<string | null>(null);
+  /** Where the next system file picker result goes. */
+  const pending = useRef<{ folderId: string | null; scan?: boolean }>({ folderId: null });
+
+  const say = useCallback((msg: string, undo?: () => void) => setToast({ id: Date.now(), msg, undo }), []);
 
   useEffect(() => {
     store
@@ -87,17 +120,70 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
     return () => window.clearTimeout(t);
   }, [toast]);
 
-  const say = useCallback((msg: string, undo?: () => void) => setToast({ id: Date.now(), msg, undo }), []);
+  /* Navigation between home and folders. The folder lives in the address (?f=…), so Back and reload work. */
+  const go = useCallback((id: string | null, push = true) => {
+    window.clearTimeout(openTimer.current);
+    setMenu(null);
+    setFileMenu(null);
+    setViewer(null);
+    setEditing(null);
+    setDraftColor(null);
+    setSelected(null);
+    setDropping(null);
+    if (openRef.current !== id) setView(null);
+    openRef.current = id;
+    setOpenId(id);
+    if (push) window.history.pushState(null, "", id ? `/app?f=${id}` : "/app");
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, []);
+
+  useEffect(() => {
+    // Opening a link to a folder (or reloading inside one): show it once the page is ready.
+    const fromUrl = folderFromUrl();
+    const t = fromUrl ? window.setTimeout(() => go(fromUrl, false), 0) : 0;
+    const pop = () => go(folderFromUrl(), false);
+    window.addEventListener("popstate", pop);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener("popstate", pop);
+    };
+  }, [go]);
+
+  useEffect(() => {
+    if (!openId || !store) return;
+    let live = true;
+    store
+      .open(openId)
+      .then((c) => live && setView(c))
+      .catch((e: unknown) => {
+        if (!live) return;
+        say(e instanceof Error && e.message !== "Signed out" ? e.message : "Could not open that folder");
+        go(null, false);
+        window.history.replaceState(null, "", "/app");
+      });
+    return () => {
+      live = false;
+    };
+  }, [openId, store, go, say]);
+
+  /** Reloads the home list and the open folder, for true counts after uploads and moves. */
+  const refresh = useCallback(async () => {
+    if (!store) return;
+    const id = openRef.current;
+    const [home, v] = await Promise.all([store.list(), id ? store.open(id).catch(() => null) : null]);
+    setFolders(home);
+    if (v && v.folder.id === openRef.current) setView(v);
+  }, [store]);
 
   /** Saves in the background; if the server refuses, show why and reload the true state. */
   const persist = useCallback(
     (work: Promise<unknown> | undefined) => {
       work?.catch((e: unknown) => {
         say(e instanceof Error && e.message !== "Signed out" ? e.message : "Could not save. Reloading your folders.");
-        store?.list().then(setFolders).catch(() => {});
+        void refresh().catch(() => {});
       });
     },
-    [say, store],
+    [refresh, say],
   );
 
   /* FLIP: record where tiles are, let React re-render, then glide each tile from old to new spot. */
@@ -144,9 +230,21 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
 
   const list = useMemo(() => folders ?? [], [folders]);
   const shown = useMemo(() => visibleFolders(list, filter, query, sort), [list, filter, query, sort]);
-  const byId = useCallback((id: string) => list.find((f) => f.id === id), [list]);
+  /** Folders at the level on screen: home, or inside the open folder. */
+  const scope = useMemo(() => (openId ? (view?.folders ?? []) : list), [openId, view, list]);
+  const byId = useCallback(
+    (id: string) => list.find((f) => f.id === id) ?? view?.folders.find((f) => f.id === id) ?? (view?.folder.id === id ? view.folder : undefined),
+    [list, view],
+  );
   const totalFiles = list.reduce((a, f) => a + f.files, 0);
   const counts = { all: list.length, starred: list.filter((f) => f.starred).length, important: list.filter((f) => f.important).length };
+
+  /** Applies a change to a folder wherever it is shown. */
+  const setFolder = useCallback((id: string, fn: (f: Folder) => Folder | null) => {
+    const apply = (arr: Folder[]) => arr.flatMap((x) => (x.id === id ? (fn(x) ?? []) : [x]));
+    setFolders((cur) => (cur ? apply(cur) : cur));
+    setView((v) => (v ? { ...v, folders: apply(v.folders), folder: v.folder.id === id ? (fn(v.folder) ?? v.folder) : v.folder } : v));
+  }, []);
 
   const patch = useCallback(
     (id: string, p: Partial<Folder>, flip = false) => {
@@ -154,21 +252,25 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
       if (!f) return;
       const next = { ...f, ...p };
       if (flip) capture();
-      setFolders((cur) => cur?.map((x) => (x.id === id ? next : x)) ?? cur);
+      setFolder(id, () => next);
       persist(store?.upsert(next));
     },
-    [byId, capture, persist, store],
+    [byId, capture, persist, setFolder, store],
   );
 
   const startDraft = () => {
     setMenu(null);
     if (draftColor) return;
     setEditing(null);
-    setFilter("all");
-    setQuery("");
+    if (!openId) {
+      setFilter("all");
+      setQuery("");
+    }
     capture();
-    setDraftColor(nextColor(list.length));
-    trayRef.current?.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" });
+    setDraftColor(openId && view ? view.folder.color : nextColor(list.length));
+    requestAnimationFrame(() =>
+      (openId ? grid.current : trayRef.current)?.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: openId ? "center" : "start" }),
+    );
   };
 
   const commitDraft = (name: string, fromBlur: boolean) => {
@@ -178,22 +280,32 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
       setDraftColor(null);
       return true;
     }
-    if (nameTaken(list, name)) {
+    if (nameTaken(scope, name)) {
       if (fromBlur) {
         capture();
         setDraftColor(null);
-        say("A folder with that name already exists");
+        say("A folder with that name already exists here");
         return true;
       }
       return false;
     }
-    const f: Folder = { id: crypto.randomUUID(), name, color: draftColor, files: 0, starred: false, important: false, pinned: false, createdAt: Date.now() };
+    const f: Folder = {
+      id: crypto.randomUUID(),
+      name,
+      color: draftColor,
+      files: 0,
+      starred: false,
+      important: false,
+      pinned: false,
+      createdAt: Date.now(),
+      parentId: openId,
+    };
     capture(f.id);
-    setFolders((cur) => [...(cur ?? []), f]);
+    if (openId) setView((v) => (v ? { ...v, folders: [...v.folders, f] } : v));
+    else setFolders((cur) => [...(cur ?? []), f]);
     setDraftColor(null);
-    setSelected(f.id);
     persist(store?.upsert(f));
-    say(`“${name}” created and sorted into place`);
+    say(`“${name}” created`);
     return true;
   };
 
@@ -204,10 +316,10 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
       setEditing(null);
       return true;
     }
-    if (nameTaken(list, name, id)) {
+    if (nameTaken(scope, name, id)) {
       if (fromBlur) {
         setEditing(null);
-        say("A folder with that name already exists");
+        say("A folder with that name already exists here");
         return true;
       }
       return false;
@@ -219,29 +331,36 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
   };
 
   const remove = (id: string) => {
-    const i = list.findIndex((f) => f.id === id);
-    const f = list[i];
+    const f = byId(id);
     if (!f) return;
+    const nested = !!openId;
+    const i = (nested ? (view?.folders ?? []) : list).findIndex((x) => x.id === id);
     capture();
-    setFolders((cur) => cur?.filter((x) => x.id !== id) ?? cur);
+    setFolder(id, () => null);
     if (selected === id) setSelected(null);
     persist(store?.remove(id));
     say(`“${f.name}” deleted`, () => {
       capture(f.id);
-      setFolders((cur) => {
-        const next = [...(cur ?? [])];
-        next.splice(Math.min(i, next.length), 0, f);
+      const put = (arr: Folder[]) => {
+        const next = [...arr];
+        next.splice(Math.min(Math.max(i, 0), next.length), 0, f);
         return next;
-      });
+      };
+      if (nested) setView((v) => (v && v.folder.id === f.parentId ? { ...v, folders: put(v.folders) } : v));
+      else setFolders((cur) => put(cur ?? []));
       persist(store?.upsert(f));
       say("Folder restored");
     });
   };
 
   const addFiles = useCallback(
-    async (id: string, files: File[], scan = false) => {
+    async (id: string, picked: File[], scan = false) => {
+      const typed = picked.map(withType);
+      const files = typed.filter((x) => isAllowedType(x.type));
+      const skipped = typed.length - files.length;
       const f = byId(id);
-      if (!f || !files.length || !store) return;
+      if (!f || !store) return;
+      if (!files.length) return say(skipped ? "Only PDFs and images can be added" : "Nothing to add");
       const live = store.kind === "google-drive";
       if (live) say(scan && !keepOriginal ? "Preparing scan…" : files.length === 1 ? `Uploading ${files[0].name}…` : `Uploading ${files.length} files…`);
       let result;
@@ -255,22 +374,78 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
         return;
       }
       if (result.saved) {
-        setFolders((cur) => cur?.map((x) => (x.id === id ? { ...x, files: result.files } : x)) ?? cur);
-        const el = grid.current?.querySelector<HTMLElement>(`[data-tile="${CSS.escape(id)}"]`);
+        await refresh().catch(() => {});
+        const el = document.querySelector<HTMLElement>(`[data-tile="${CSS.escape(id)}"]`);
         if (el && !reducedMotion()) el.animate([{ transform: "scale(1)" }, { transform: "scale(1.045)" }, { transform: "scale(1)" }], { duration: 460 });
       }
       const what = result.saved === 1 ? (files.length === 1 ? files[0].name : "1 file") : `${result.saved} files`;
       say(
         !result.saved
           ? "Upload failed. Only PDFs and images up to 100 MB can be added."
-          : `Added ${what} to ${f.name}${result.note ? ` (${result.note})` : ""}${result.failed ? `, ${result.failed} failed` : ""}`,
+          : `Added ${what} to ${f.name}${result.note ? ` (${result.note})` : ""}${result.failed ? `, ${result.failed} failed` : ""}${skipped ? ` · ${skipped} skipped (only PDFs and images)` : ""}`,
       );
     },
-    [byId, keepOriginal, say, store],
+    [byId, keepOriginal, refresh, say, store],
   );
 
+  /** Uploads a whole folder, keeping its subfolders. parentId null puts it on the home screen. */
+  const uploadFolder = useCallback(
+    async (parentId: string | null, picked: PickedFile[]) => {
+      if (!store || !picked.length) return;
+      const color = parentId ? (byId(parentId)?.color ?? nextColor(list.length)) : nextColor(list.length);
+      say(`Uploading ${filesLabel(picked.length)}…`);
+      try {
+        const r = await uploadTree(store, parentId, picked, color, { keepOriginal, onStatus: (m) => say(`${m}…`) });
+        await refresh().catch(() => {});
+        const parts = [
+          r.saved ? `Added ${filesLabel(r.saved)}${r.folders ? ` in ${r.folders} ${r.folders === 1 ? "folder" : "folders"}` : ""}` : "Nothing was added",
+          r.skipped ? `${r.skipped} skipped (only PDFs and images)` : "",
+          r.failed ? `${r.failed} failed` : "",
+        ];
+        say(parts.filter(Boolean).join(" · "));
+      } catch (e) {
+        say(e instanceof Error && e.message !== "Signed out" ? e.message : "Upload stopped");
+        void refresh().catch(() => {});
+      }
+    },
+    [byId, keepOriginal, list.length, refresh, say, store],
+  );
+
+  /** Asks where loose files should go when they were not dropped or pasted onto a folder. */
+  const askFolderFor = useCallback(
+    (files: File[]) =>
+      setPicker({
+        title: `Add ${filesLabel(files.length)} to which folder?`,
+        action: "Add",
+        onPick: (c) => {
+          setPicker(null);
+          void addFiles(c.id, files);
+        },
+      }),
+    [addFiles],
+  );
+
+  /** A drop onto a folder (or, with null, onto the open folder or home). Dropped folders keep their structure. */
+  const dropData = useCallback(
+    (id: string | null, dt: DataTransfer) => {
+      // Read everything now: the browser empties the DataTransfer once the drop event ends.
+      const files = Array.from(dt.files);
+      const tree = fromDrop(dt);
+      void tree.then((picked) => {
+        const target = id ?? openRef.current;
+        if (picked) return uploadFolder(target, picked);
+        if (!files.length) return;
+        if (target) return addFiles(target, files);
+        askFolderFor(files);
+      });
+    },
+    [addFiles, askFolderFor, uploadFolder],
+  );
+
+  /** Tap opens a folder; a second tap within 340 ms renames it instead. */
   const tap = (id: string) => {
     const now = performance.now();
+    window.clearTimeout(openTimer.current);
     if (lastTap.current.id === id && now - lastTap.current.t < 340) {
       lastTap.current = { id: null, t: 0 };
       setSelected(id);
@@ -279,9 +454,11 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
     }
     lastTap.current = { id, t: now };
     setSelected(id);
+    openTimer.current = window.setTimeout(() => go(id), 300);
   };
 
   const openMenu = (id: string, x: number, y: number) => {
+    window.clearTimeout(openTimer.current);
     setSelected(id);
     setMenu({ id, x, y });
   };
@@ -291,6 +468,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
     const f = byId(menu.id);
     setMenu(null);
     if (!f) return;
+    if (a === "open") go(f.id);
     if (a === "rename") setEditing(f.id);
     if (a === "star") patch(f.id, { starred: !f.starred }, filter === "starred");
     if (a === "pin") {
@@ -305,7 +483,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
     const f = menu && byId(menu.id);
     setMenu(null);
     if (!f) return;
-    // Real expiring links are created on the server in build step 3. This is a preview of the flow.
+    // Real expiring links are created on the server in a later version. This is a preview of the flow.
     const token = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
     const link = `${window.location.origin}/s/${token}`;
     navigator.clipboard
@@ -314,20 +492,132 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
       .catch(() => say(`Preview link: ${link}`));
   };
 
-  /* Keyboard shortcuts on the selected folder. */
+  /* Files */
+
+  const files = view?.files ?? [];
+
+  const deleteFile = (file: FileItem) => {
+    const i = files.findIndex((x) => x.id === file.id);
+    const folderId = openId;
+    setView((v) => (v ? { ...v, files: v.files.filter((x) => x.id !== file.id) } : v));
+    setViewer((n) => (n === null ? n : files.length <= 1 ? null : Math.min(n, files.length - 2)));
+    store
+      ?.removeFile(file.id)
+      .then(() =>
+        say(`“${file.name}” deleted`, () => {
+          setView((v) => {
+            if (!v || v.folder.id !== folderId) return v;
+            const next = [...v.files];
+            next.splice(Math.min(i, next.length), 0, file);
+            return { ...v, files: next };
+          });
+          persist(store.restoreFile(file.id).then(() => refresh()));
+        }),
+      )
+      .then(() => refresh().catch(() => {}), (e: unknown) => persist(Promise.reject(e)));
+  };
+
+  const moveFile = (file: FileItem) =>
+    setPicker({
+      title: `Move “${file.name}”`,
+      action: "Move",
+      current: openId,
+      start: view?.path,
+      onPick: (c) => {
+        setPicker(null);
+        setViewer(null);
+        setView((v) => (v ? { ...v, files: v.files.filter((x) => x.id !== file.id) } : v));
+        store
+          ?.moveFile(file.id, c.id)
+          .then(() => {
+            say(`Moved to ${c.name}`);
+            return refresh();
+          })
+          .catch((e: unknown) => persist(Promise.reject(e)));
+      },
+    });
+
+  const renameFile = (file: FileItem, name: string) => {
+    setRenaming(null);
+    const clean = cleanFileName(name);
+    if (!clean || clean === file.name) return;
+    setView((v) => (v ? { ...v, files: v.files.map((x) => (x.id === file.id ? { ...x, name: clean } : x)) } : v));
+    persist(store?.renameFile(file.id, clean).then(() => say("Renamed")));
+  };
+
+  const fileItems = (file: FileItem, inViewer: boolean) => {
+    const drive = store?.driveUrl(file);
+    return [
+      ...(inViewer ? [] : [{ label: "Open", hint: "↵", onSelect: () => setViewer(files.findIndex((x) => x.id === file.id)) }]),
+      {
+        label: "Download",
+        onSelect: () => {
+          const a = document.createElement("a");
+          a.href = store!.fileUrl(file, true);
+          a.download = file.name;
+          a.click();
+        },
+      },
+      { label: "Rename", onSelect: () => setRenaming(file) },
+      { label: "Move to…", onSelect: () => moveFile(file) },
+      ...(drive ? [{ label: "Open in Google Drive", onSelect: () => window.open(drive, "_blank", "noopener,noreferrer") }] : []),
+      "divider" as const,
+      { label: "Delete", danger: true, onSelect: () => deleteFile(file) },
+    ];
+  };
+
+  /* Adding: the + sheet, the top Upload button, the camera button. */
+
+  const inputFor = (k: AddKind) => (k === "scan" ? cameraInput : k === "photos" ? photoInput : k === "folder" ? folderInput : fileInput);
+
+  const add = (kind: AddKind) => {
+    setSheet(false);
+    if (kind === "new-folder") return startDraft();
+    const input = inputFor(kind).current;
+    if (!input) return;
+    // A folder upload on the home screen becomes a new folder there.
+    if (openId || kind === "folder") {
+      pending.current = { folderId: openId, scan: kind === "scan" };
+      return input.click();
+    }
+    setPicker({
+      title: kind === "scan" ? "Save the scan in which folder?" : "Upload to which folder?",
+      action: kind === "scan" ? "Save" : "Upload",
+      onPick: (c) => {
+        setPicker(null);
+        pending.current = { folderId: c.id, scan: kind === "scan" };
+        // Still part of the tap on the folder, so the browser lets the picker open.
+        input.click();
+      },
+    });
+  };
+
+  const fromInput = (picked: File[], scan = false) => {
+    const id = pending.current.folderId;
+    if (id && picked.length) void addFiles(id, picked, scan);
+  };
+
+  /* Keyboard: shortcuts on the selected folder, Escape steps back. */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      if (t.closest("input, textarea, [role=menu]")) return;
-      if (e.key === "Escape") return setSelected(null);
+      if (t.closest?.("input, textarea, [role=menu], [role=dialog]") || viewer !== null || sheet || picker || renaming) return;
+      if (e.key === "Escape") {
+        if (selected) return setSelected(null);
+        if (openId) return go(view && view.path.length > 1 ? view.path[view.path.length - 2].id : null);
+        return;
+      }
       if (!selected || editing || draftColor) return;
       if (e.key === "Enter") {
+        e.preventDefault();
+        go(selected);
+      } else if (e.key === "F2") {
         e.preventDefault();
         setEditing(selected);
       } else if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
         remove(selected);
-      } else if (e.key.toLowerCase() === "s" && !e.metaKey && !e.ctrlKey) {
+      } else if (e.key.toLowerCase() === "s" && !e.metaKey && !e.ctrlKey && !openId) {
         const f = byId(selected);
         if (f) patch(f.id, { starred: !f.starred }, filter === "starred");
       }
@@ -336,53 +626,69 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  /* Paste files (for example a PDF copied in Finder) into the selected folder. Stop stray drops from opening the file. */
+  /* Paste files (for example a PDF copied in Finder). Drops that miss a folder are handled here too. */
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
       if ((e.target as HTMLElement).closest?.("input, textarea")) return;
-      const files = Array.from(e.clipboardData?.files ?? []);
-      if (!files.length) return;
+      const pasted = Array.from(e.clipboardData?.files ?? []);
+      if (!pasted.length) return;
       e.preventDefault();
-      if (!selected) return say("Select a folder first, then paste");
-      void addFiles(selected, files);
+      const target = openRef.current ?? selected;
+      if (target) void addFiles(target, pasted);
+      else askFolderFor(pasted);
     };
-    const stop = (e: DragEvent) => {
+    const over = (e: DragEvent) => {
       if (Array.from(e.dataTransfer?.types ?? []).includes("Files")) e.preventDefault();
     };
-    const lost = (e: DragEvent) => {
-      stop(e);
+    const drop = (e: DragEvent) => {
       setDropping(null);
-      if (e.type === "drop" && Array.from(e.dataTransfer?.types ?? []).includes("Files")) say("Drop files onto a folder");
+      if (!e.dataTransfer || !Array.from(e.dataTransfer.types).includes("Files")) return;
+      e.preventDefault();
+      dropData(null, e.dataTransfer);
     };
     window.addEventListener("paste", onPaste);
-    window.addEventListener("dragover", stop);
-    window.addEventListener("drop", lost);
+    window.addEventListener("dragover", over);
+    window.addEventListener("drop", drop);
     return () => {
       window.removeEventListener("paste", onPaste);
-      window.removeEventListener("dragover", stop);
-      window.removeEventListener("drop", lost);
+      window.removeEventListener("dragover", over);
+      window.removeEventListener("drop", drop);
     };
-  }, [addFiles, say, selected]);
-
-  const pickUpload = (camera = false) => {
-    if (!selected) return say("Select a folder first, then upload");
-    (camera ? cameraInput : fileInput).current?.click();
-  };
-
-  const openPinned = (id: string) => {
-    if (filter !== "all" || query) {
-      setFilter("all");
-      setQuery("");
-    }
-    setSelected(id);
-    requestAnimationFrame(() =>
-      grid.current
-        ?.querySelector(`[data-tile="${CSS.escape(id)}"]`)
-        ?.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "center" }),
-    );
-  };
+  }, [addFiles, askFolderFor, dropData, selected]);
 
   const menuFolder = menu ? byId(menu.id) : undefined;
+
+  const tiles = (items: Folder[], nested: boolean): ReactNode => (
+    <>
+      {draftColor && (
+        <article className="tile" data-tile="draft" data-selected="true" style={{ "--c": draftColor } as CSSProperties}>
+          <FolderIcon color={draftColor} />
+          <NameField label="New folder name" onCommit={commitDraft} onCancel={() => { capture(); setDraftColor(null); }} />
+          <p className="mono">0 files</p>
+        </article>
+      )}
+      {items.map((f) => (
+        <FolderTile
+          key={f.id}
+          folder={f}
+          selected={selected === f.id}
+          editing={editing === f.id}
+          dropping={dropping === f.id}
+          showStar={!nested}
+          onTap={tap}
+          onToggleStar={(id) => {
+            const x = byId(id);
+            if (x) patch(id, { starred: !x.starred }, filter === "starred");
+          }}
+          onOpenMenu={openMenu}
+          onRename={commitRename}
+          onCancelRename={() => setEditing(null)}
+          onDragState={setDropping}
+          onDropData={dropData}
+        />
+      ))}
+    </>
+  );
 
   return (
     <>
@@ -395,21 +701,38 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
       </svg>
 
       <header className="top glass">
-        <div className="logo">
+        <button type="button" className="logo" onClick={() => go(null)} aria-label="Mappe, home">
           <FolderIcon />
           Mappe
-        </div>
+        </button>
         <nav className="nav" aria-label="Main">
-          <a href="/app" aria-current="page">Home</a>
-          <span title="Arrives in build step 3">Shares</span>
-          <span title="Arrives in build step 2">Profile</span>
+          <a
+            href="/app"
+            aria-current={openId ? undefined : "page"}
+            onClick={(e) => {
+              e.preventDefault();
+              go(null);
+            }}
+          >
+            Home
+          </a>
+          <span title="Arrives in a later version">Shares</span>
         </nav>
         <label className="search">
           <SearchIcon />
           <span className="sr">Search folders</span>
-          <input type="search" placeholder="Search folders" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input
+            type="search"
+            placeholder="Search folders"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              if (openId) go(null);
+            }}
+          />
         </label>
-        <button className="pill dark" type="button" onClick={() => pickUpload()}>
+        <button className="pill dark" type="button" onClick={() => setSheet(true)}>
+          <UploadIcon />
           Upload
         </button>
         <button
@@ -441,126 +764,118 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
         />
       )}
 
-      <main className="wrap">
-        <section className="hello">
-          <div>
-            <h1>{greeting}</h1>
-            <p className="mono">
-              {filesLabel(totalFiles)} · {list.length} folders · {counts.important} important
-            </p>
-          </div>
-          {mode === "drive" ? (
-            <div className="store glass">
-              <b>Google Drive</b>
-              <div className="bar">
-                <i style={{ width: usage?.limit ? `${Math.max(2, Math.min(100, (usage.used / usage.limit) * 100))}%` : "2%" }} />
-              </div>
-              <span className="mono">{usage ? `${formatBytes(usage.used)} of ${usage.limit ? formatBytes(usage.limit) : "unlimited"} used` : "Connected"}</span>
-            </div>
-          ) : (
-            <div className="store glass">
-              <b>Demo mode</b>
-              <div className="bar"><i /></div>
-              <span className="mono">Saved in this browser only</span>
-            </div>
-          )}
-        </section>
-
-        <div className="sh">
-          <h2>Pinned</h2>
-          <span className="mono">{list.filter((f) => f.pinned).length} folders</span>
-        </div>
-        <PinnedShelf folders={list} dropping={dropping} onOpen={openPinned} onDragState={setDropping} onDropFiles={addFiles} />
-
-        <section className="tray" ref={trayRef} aria-label="Your folders">
-          <div className="th">
-            <div className="ring">
-              <FolderIcon color="#3D7BFA" />
-            </div>
+      {openId && store ? (
+        <FolderView
+          store={store}
+          contents={view}
+          tiles={tiles(view?.folders ?? [], true)}
+          hasTiles={!!view?.folders.length || !!draftColor}
+          gridRef={grid}
+          dropping={dropping === "view"}
+          onNavigate={(id) => go(id)}
+          onNewFolder={startDraft}
+          onAdd={() => setSheet(true)}
+          onOpenFile={setViewer}
+          onFileMenu={(file, x, y) => setFileMenu({ file, x, y })}
+          onDragState={(on) => setDropping(on ? "view" : null)}
+          onDrop={(dt) => dropData(openId, dt)}
+        />
+      ) : (
+        <main className="wrap">
+          <section className="hello">
             <div>
-              <h2>Your folders</h2>
-              <p className="mono" style={{ margin: "4px 0 0" }}>
-                {list.length} folders · {filesLabel(totalFiles)}
+              <h1>{greeting}</h1>
+              <p className="mono">
+                {filesLabel(totalFiles)} · {list.length} folders · {counts.important} important
               </p>
             </div>
-            <div className="tools">
-              <div className="seg" role="group" aria-label="Filter folders">
-                {(
-                  [
-                    ["all", "All"],
-                    ["starred", "Starred"],
-                    ["important", "Important"],
-                  ] as const
-                ).map(([k, label]) => (
-                  <button
-                    key={k}
-                    type="button"
-                    aria-pressed={filter === k}
-                    onClick={() => {
-                      capture();
-                      setFilter(k);
-                    }}
-                  >
-                    {label}
-                    <span>{counts[k]}</span>
-                  </button>
-                ))}
+            {mode === "drive" ? (
+              <div className="store glass">
+                <b>Google Drive</b>
+                <div className="bar">
+                  <i style={{ width: usage?.limit ? `${Math.max(2, Math.min(100, (usage.used / usage.limit) * 100))}%` : "2%" }} />
+                </div>
+                <span className="mono">{usage ? `${formatBytes(usage.used)} of ${usage.limit ? formatBytes(usage.limit) : "unlimited"} used` : "Connected"}</span>
               </div>
-              <button
-                className="sortb"
-                type="button"
-                onClick={() => {
-                  capture();
-                  setSort((s) => (s === "az" ? "newest" : "az"));
-                }}
-              >
-                <SortIcon />
-                {sort === "az" ? "A to Z" : "Newest"}
-              </button>
-              <button className="pill dark" type="button" onClick={startDraft}>
-                <PlusIcon />
-                New folder
-              </button>
-            </div>
-          </div>
-          <p className="tips">
-            <span><b>Double-tap</b> a folder to rename</span>
-            <span><b>Right-click</b> or <b>long-press</b> for colour and share links</span>
-            <span><b>Drop or paste</b> files onto a folder</span>
-          </p>
-
-          <div className="tiles" ref={grid}>
-            {draftColor && (
-              <article className="tile" data-tile="draft" data-selected="true" style={{ "--c": draftColor } as CSSProperties}>
-                <FolderIcon color={draftColor} />
-                <NameField label="New folder name" onCommit={commitDraft} onCancel={() => { capture(); setDraftColor(null); }} />
-                <p className="mono">0 files</p>
-              </article>
-            )}
-            {folders === null ? (
-              <div className="none">Loading folders…</div>
-            ) : shown.length ? (
-              shown.map((f) => (
-                <FolderTile
-                  key={f.id}
-                  folder={f}
-                  selected={selected === f.id}
-                  editing={editing === f.id}
-                  dropping={dropping === f.id}
-                  onTap={tap}
-                  onToggleStar={(id) => {
-                    const x = byId(id);
-                    if (x) patch(id, { starred: !x.starred }, filter === "starred");
-                  }}
-                  onOpenMenu={openMenu}
-                  onRename={commitRename}
-                  onCancelRename={() => setEditing(null)}
-                  onDragState={setDropping}
-                  onDropFiles={addFiles}
-                />
-              ))
             ) : (
-              !draftColor && (
+              <div className="store glass">
+                <b>Demo mode</b>
+                <div className="bar"><i /></div>
+                <span className="mono">Saved in this browser only</span>
+              </div>
+            )}
+          </section>
+
+          <div className="sh">
+            <h2>Pinned</h2>
+            <span className="mono">{list.filter((f) => f.pinned).length} folders</span>
+          </div>
+          <PinnedShelf folders={list} dropping={dropping} onOpen={(id) => go(id)} onDragState={setDropping} onDropData={dropData} />
+
+          <section className="tray" ref={trayRef} aria-label="Your folders">
+            <div className="th">
+              <div className="ring">
+                <FolderIcon color="#3D7BFA" />
+              </div>
+              <div>
+                <h2>Your folders</h2>
+                <p className="mono" style={{ margin: "4px 0 0" }}>
+                  {list.length} folders · {filesLabel(totalFiles)}
+                </p>
+              </div>
+              <div className="tools">
+                <div className="seg" role="group" aria-label="Filter folders">
+                  {(
+                    [
+                      ["all", "All"],
+                      ["starred", "Starred"],
+                      ["important", "Important"],
+                    ] as const
+                  ).map(([k, label]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      aria-pressed={filter === k}
+                      onClick={() => {
+                        capture();
+                        setFilter(k);
+                      }}
+                    >
+                      {label}
+                      <span>{counts[k]}</span>
+                    </button>
+                  ))}
+                </div>
+                <button
+                  className="sortb"
+                  type="button"
+                  onClick={() => {
+                    capture();
+                    setSort((s) => (s === "az" ? "newest" : "az"));
+                  }}
+                >
+                  <SortIcon />
+                  {sort === "az" ? "A to Z" : "Newest"}
+                </button>
+                <button className="pill dark" type="button" onClick={startDraft}>
+                  <PlusIcon />
+                  New folder
+                </button>
+              </div>
+            </div>
+            <p className="tips">
+              <span><b>Tap</b> to open</span>
+              <span><b>Double-tap</b> to rename</span>
+              <span><b>Right-click</b> or <b>long-press</b> for more</span>
+              <span><b>Drop</b> files or whole folders</span>
+            </p>
+
+            <div className="tiles" ref={grid}>
+              {folders === null ? (
+                <div className="none">Loading folders…</div>
+              ) : shown.length || draftColor ? (
+                tiles(shown, false)
+              ) : (
                 <div className="none">
                   {query
                     ? `No folder matches “${query}”.`
@@ -570,26 +885,26 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
                         ? "Nothing marked important yet."
                         : "No folders yet. Create your first one."}
                 </div>
-              )
-            )}
-          </div>
-        </section>
-        {mode === "demo" && (
-          <p className="note">Demo mode: folders are saved in this browser only. Dropped files are counted, not stored.</p>
-        )}
-      </main>
+              )}
+            </div>
+          </section>
+          {mode === "demo" && (
+            <p className="note">Demo mode: folders are saved in this browser only. Files you add stay until you reload the page.</p>
+          )}
+        </main>
+      )}
 
       <nav className="dock glass" aria-label="App">
-        <button type="button" aria-label="Home" aria-current="page">
+        <button type="button" aria-label="Home" aria-current={openId ? undefined : "page"} onClick={() => go(null)}>
           <HomeIcon />
         </button>
-        <button type="button" aria-label="Shares" onClick={() => say("Shares arrive in build step 3")}>
+        <button type="button" aria-label="Shares" onClick={() => say("Share links arrive in a later version")}>
           <LinkIcon />
         </button>
-        <button type="button" className="plus" aria-label="New folder" onClick={startDraft}>
-          <PlusIcon width={24} height={24} />
+        <button type="button" className="plus" aria-label="Add" aria-haspopup="dialog" aria-expanded={sheet} onClick={() => setSheet(true)}>
+          <PlusIcon width={26} height={26} />
         </button>
-        <button type="button" aria-label="Scan or upload" onClick={() => pickUpload(true)}>
+        <button type="button" aria-label="Scan a document" onClick={() => add("scan")}>
           <CameraIcon />
         </button>
         <button type="button" aria-label="Account" onClick={() => setAccount((a) => !a)}>
@@ -601,10 +916,21 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
         ref={fileInput}
         type="file"
         multiple
-        accept="image/*,application/pdf"
+        accept="image/*,application/pdf,.heic,.heif"
         hidden
         onChange={(e) => {
-          if (selected) void addFiles(selected, Array.from(e.target.files ?? []));
+          fromInput(Array.from(e.target.files ?? []));
+          e.target.value = "";
+        }}
+      />
+      <input
+        ref={photoInput}
+        type="file"
+        multiple
+        accept="image/*"
+        hidden
+        onChange={(e) => {
+          fromInput(Array.from(e.target.files ?? []));
           e.target.value = "";
         }}
       />
@@ -615,8 +941,20 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
         capture="environment"
         hidden
         onChange={(e) => {
-          if (selected) void addFiles(selected, Array.from(e.target.files ?? []), true);
+          fromInput(Array.from(e.target.files ?? []), true);
           e.target.value = "";
+        }}
+      />
+      <input
+        ref={folderInput}
+        type="file"
+        multiple
+        hidden
+        {...{ webkitdirectory: "" }}
+        onChange={(e) => {
+          const picked = fromFolderInput(Array.from(e.target.files ?? []));
+          e.target.value = "";
+          void uploadFolder(pending.current.folderId, picked);
         }}
       />
 
@@ -625,12 +963,45 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
           folder={menuFolder}
           x={menu.x}
           y={menu.y}
+          nested={!!menuFolder.parentId}
           onAction={onMenuAction}
           onColor={(hex) => patch(menuFolder.id, { color: hex })}
           onShare={onShare}
           onClose={() => setMenu(null)}
         />
       )}
+
+      {viewer !== null && store && files[viewer] && (
+        <FileViewer
+          store={store}
+          files={files}
+          index={viewer}
+          onIndex={setViewer}
+          onClose={() => setViewer(null)}
+          onMenu={(file, x, y) => setFileMenu({ file, x, y })}
+        />
+      )}
+
+      {fileMenu && (
+        <Menu x={fileMenu.x} y={fileMenu.y} label={`${fileMenu.file.name} actions`} items={fileItems(fileMenu.file, viewer !== null)} onClose={() => setFileMenu(null)} />
+      )}
+
+      {sheet && <AddSheet target={openId ? (view?.folder.name ?? null) : null} onPick={add} onClose={() => setSheet(false)} />}
+
+      {picker && store && (
+        <FolderPicker
+          title={picker.title}
+          action={picker.action}
+          store={store}
+          home={list}
+          current={picker.current}
+          start={picker.start}
+          onPick={picker.onPick}
+          onClose={() => setPicker(null)}
+        />
+      )}
+
+      {renaming && <RenameSheet file={renaming} onSave={(n) => renameFile(renaming, n)} onClose={() => setRenaming(null)} />}
 
       <div className="toast glass" role="status" aria-live="polite" data-on={!!toast}>
         <span>{toast?.msg}</span>
@@ -648,6 +1019,40 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
         )}
       </div>
     </>
+  );
+}
+
+/** Rename a file. The name is selected up to the extension, like Finder. */
+function RenameSheet({ file, onSave, onClose }: { file: FileItem; onSave: (name: string) => void; onClose: () => void }) {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.focus();
+    const dot = file.name.lastIndexOf(".");
+    el.setSelectionRange(0, dot > 0 ? dot : file.name.length);
+  }, [file.name]);
+  return (
+    <Sheet label="Rename file" onClose={onClose} className="small">
+      <form
+        className="rename"
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSave(ref.current?.value ?? "");
+        }}
+      >
+        <h2>Rename</h2>
+        <input ref={ref} defaultValue={file.name} maxLength={120} aria-label="File name" autoComplete="off" enterKeyHint="done" />
+        <div className="row">
+          <button type="button" className="pill" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="pill dark">
+            Save
+          </button>
+        </div>
+      </form>
+    </Sheet>
   );
 }
 
