@@ -1,4 +1,6 @@
-import type { FileItem, Folder, FolderContents } from "@/lib/folders";
+import type { FileItem, Folder, FolderContents, TrashItem } from "@/lib/folders";
+
+export type TrashRef = Pick<TrashItem, "kind" | "id">;
 
 export type UploadOptions = {
   /** Photos from the camera are turned into a compact PDF unless keepOriginal is set. */
@@ -33,4 +35,10 @@ export interface FolderStore {
   thumbUrl(file: FileItem): string | null;
   /** Address that opens the file in Google Drive, if it lives there. */
   driveUrl(file: FileItem): string | null;
+  /** Deleted files and folders, newest first. */
+  listTrash(): Promise<TrashItem[]>;
+  restore(items: TrashRef[]): Promise<void>;
+  /** Permanent: frees the storage and cannot be undone. */
+  deleteForever(items: TrashRef[]): Promise<void>;
+  emptyTrash(): Promise<void>;
 }

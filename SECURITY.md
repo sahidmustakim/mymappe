@@ -23,7 +23,8 @@ Mappe holds personal documents, so security is part of the design, not an add-on
 - Viewers of a share link never receive a Drive link or file id; the server streams the file.
 - AI agents are read-only. Any action that changes or shares data needs the owner's confirmation.
 - Security headers are set for every route: CSP, HSTS, no framing, strict referrer and permissions policies.
-- File content (`/api/files/:id/content`) is the one exception to "no framing": Mappe's own viewer may frame it (`frame-ancestors 'self'`), no other site can. Its CSP is `default-src 'none'`, it is only served inline for PDFs and images, and it always needs a valid session.
+- File content (`/api/files/:id/content`) is the one exception to "no framing": Mappe's own viewer may frame it (`frame-ancestors 'self'`), no other site can. Its CSP is `default-src 'none'`, it is only served inline for PDFs, common images, video and audio (text as `text/plain`), everything else is an attachment, and it always needs a valid session.
+- Delete for good (`/api/trash`) only removes items that are already in the Trash and belong to the signed-in user.
 
 ## Planned hardening
 

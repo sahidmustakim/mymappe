@@ -1,5 +1,5 @@
 import type { Folder } from "@/lib/folders";
-import { cleanFileName, isAllowedType } from "@/lib/uploads";
+import { cleanFileName } from "@/lib/uploads";
 import type { FolderStore, UploadOptions } from "@/lib/storage/types";
 
 /** A file picked as part of a folder, with the folders it sits in (top first). */
@@ -8,7 +8,7 @@ export type PickedFile = { file: File; dirs: string[] };
 export const MAX_TREE_FILES = 1000;
 
 const JUNK = /^(\.|~\$)|^(thumbs\.db|desktop\.ini)$/i;
-const BY_EXT: Record<string, string> = { pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", heic: "image/heic", heif: "image/heif", gif: "image/gif" };
+const BY_EXT: Record<string, string> = { pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", heic: "image/heic", heif: "image/heif", gif: "image/gif", avif: "image/avif", txt: "text/plain", csv: "text/csv", tsv: "text/tab-separated-values", md: "text/markdown", json: "application/json", mp4: "video/mp4", mov: "video/quicktime", webm: "video/webm", mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav", ogg: "audio/ogg", flac: "audio/flac" };
 
 /** Some systems hand over files with no type (often HEIC photos). Fill it in from the extension. */
 export function withType(f: File): File {
@@ -82,9 +82,7 @@ export async function uploadTree(
   let skipped = 0;
   for (const p of picked) {
     if (JUNK.test(p.file.name) || p.dirs.some((d) => JUNK.test(d))) continue;
-    const file = withType(p.file);
-    if (!isAllowedType(file.type)) skipped++;
-    else usable.push({ file, dirs: p.dirs.map((d) => cleanFileName(d)?.slice(0, 40) || "Folder") });
+    usable.push({ file: withType(p.file), dirs: p.dirs.map((d) => cleanFileName(d)?.slice(0, 40) || "Folder") });
   }
   if (usable.length > MAX_TREE_FILES) {
     skipped += usable.length - MAX_TREE_FILES;

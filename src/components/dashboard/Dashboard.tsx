@@ -12,13 +12,18 @@ import {
   type FolderContents,
   type FolderFilter,
   type FolderSort,
+  type TrashItem,
 } from "@/lib/folders";
 import { fromDrop, fromFolderInput, uploadTree, withType, type PickedFile } from "@/lib/folder-upload";
 import { createDemoStore } from "@/lib/storage/demo-store";
 import { createDriveStore } from "@/lib/storage/drive-store";
 import type { FolderStore } from "@/lib/storage/types";
-import { cleanFileName, formatBytes, isAllowedType } from "@/lib/uploads";
-import { CameraIcon, HomeIcon, LinkIcon, PlusIcon, SearchIcon, SortIcon, UploadIcon, UserIcon } from "@/components/icons";
+import { cleanFileName, formatBytes } from "@/lib/uploads";
+import { CameraIcon, DownloadIcon, HomeIcon, MoveIcon, PlusIcon, RestoreIcon, SearchIcon, SortIcon, TrashIcon, UploadIcon, UserIcon } from "@/components/icons";
+import ConfirmSheet from "@/components/files/ConfirmSheet";
+import SelectBar from "@/components/files/SelectBar";
+import TrashView from "@/components/files/TrashView";
+import { captureFlip, flyToBin, popOut, shred } from "@/lib/motion";
 import FolderIcon from "@/components/folders/FolderIcon";
 import FolderTile from "@/components/folders/FolderTile";
 import FolderMenu, { type MenuAction, type ShareWindow } from "@/components/folders/FolderMenu";
@@ -28,7 +33,7 @@ import AddSheet, { type AddKind } from "@/components/files/AddSheet";
 import FileViewer from "@/components/files/FileViewer";
 import FolderPicker from "@/components/files/FolderPicker";
 import FolderView from "@/components/files/FolderView";
-import Menu from "@/components/files/Menu";
+import Menu, { type MenuItem } from "@/components/files/Menu";
 import Sheet from "@/components/files/Sheet";
 
 type Toast = { id: number; msg: string; undo?: () => void };
@@ -40,6 +45,15 @@ const folderFromUrl = () => {
   const f = new URLSearchParams(window.location.search).get("f");
   return f && UUID.test(f) ? f : null;
 };
+const trashInUrl = () => new URLSearchParams(window.location.search).get("view") === "trash";
+
+/** Runs work over items, a few at a time, so many deletions do not flood the server. */
+async function each<T>(items: T[], fn: (t: T) => Promise<unknown>, n = 4) {
+  const queue = [...items];
+  await Promise.all(Array.from({ length: Math.min(n, queue.length) }, async () => {
+    for (let t = queue.shift(); t !== undefined; t = queue.shift()) await fn(t);
+  }));
+}
 
 export type DashboardUser = { name: string; email: string; picture: string | null };
 
@@ -71,8 +85,21 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
   const [viewer, setViewer] = useState<number | null>(null);
   const [sheet, setSheet] = useState(false);
   const [picker, setPicker] = useState<Picker | null>(null);
-  const [fileMenu, setFileMenu] = useState<{ file: FileItem; x: number; y: number } | null>(null);
   const [renaming, setRenaming] = useState<FileItem | null>(null);
+  /** The open context menu. Its items are built when it opens, not while drawing. */
+  const [ctx, setCtx] = useState<{ x: number; y: number; label: string; items: MenuItem[] } | null>(null);
+
+  /* v0.4: selecting many, and the Trash. */
+  const [selecting, setSelecting] = useState(false);
+  const [checked, setChecked] = useState<Set<string>>(() => new Set());
+  const [trashOpen, setTrashOpen] = useState(false);
+  const [trash, setTrash] = useState<TrashItem[] | null>(null);
+  const [trashCount, setTrashCount] = useState(0);
+  const [confirm, setConfirm] = useState<{ title: string; body: string; action: string; run: () => void } | null>(null);
+  const filesRef = useRef<HTMLDivElement>(null);
+  const trashRef = useRef<HTMLDivElement>(null);
+  const anchor = useRef<string | null>(null);
+  const flipPending = useRef<(() => void) | null>(null);
 
   const grid = useRef<HTMLDivElement>(null);
   const trayRef = useRef<HTMLElement>(null);
@@ -90,6 +117,15 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
 
   const say = useCallback((msg: string, undo?: () => void) => setToast({ id: Date.now(), msg, undo }), []);
 
+  /** Drive storage used. Refreshed after deleting for good, which frees space. */
+  const loadUsage = useCallback(() => {
+    if (mode !== "drive") return;
+    fetch("/api/drive/quota", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((q: { used: number; limit: number } | null) => q && setUsage(q))
+      .catch(() => {});
+  }, [mode]);
+
   useEffect(() => {
     store
       ?.list()
@@ -105,14 +141,10 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
         setFolders([]);
         setToast({ id: Date.now(), msg: "Could not load your folders. Try reloading the page." });
       });
-    if (mode === "drive") {
-      fetch("/api/drive/quota", { cache: "no-store" })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((q: { used: number; limit: number } | null) => q && setUsage(q))
-        .catch(() => {});
-    }
+    if (mode === "drive") loadUsage();
+    store?.listTrash().then((t) => setTrashCount(t.length), () => {});
     if ("chrome" in window) document.documentElement.classList.add("lgx");
-  }, [store, mode, user]);
+  }, [store, mode, user, loadUsage]);
 
   useEffect(() => {
     if (!toast) return;
@@ -124,12 +156,15 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
   const go = useCallback((id: string | null, push = true) => {
     window.clearTimeout(openTimer.current);
     setMenu(null);
-    setFileMenu(null);
+    setCtx(null);
     setViewer(null);
     setEditing(null);
     setDraftColor(null);
     setSelected(null);
     setDropping(null);
+    setSelecting(false);
+    setChecked(new Set());
+    setTrashOpen(false);
     if (openRef.current !== id) setView(null);
     openRef.current = id;
     setOpenId(id);
@@ -137,17 +172,38 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
     window.scrollTo({ top: 0, behavior: "instant" });
   }, []);
 
+  const loadTrash = useCallback(() => {
+    store
+      ?.listTrash()
+      .then((t) => {
+        setTrash(t);
+        setTrashCount(t.length);
+      })
+      .catch(() => setTrash([]));
+  }, [store]);
+
+  const goTrash = useCallback(
+    (push = true) => {
+      go(null, false);
+      setTrashOpen(true);
+      setTrash(null);
+      loadTrash();
+      if (push) window.history.pushState(null, "", "/app?view=trash");
+    },
+    [go, loadTrash],
+  );
+
   useEffect(() => {
     // Opening a link to a folder (or reloading inside one): show it once the page is ready.
     const fromUrl = folderFromUrl();
-    const t = fromUrl ? window.setTimeout(() => go(fromUrl, false), 0) : 0;
-    const pop = () => go(folderFromUrl(), false);
+    const t = fromUrl || trashInUrl() ? window.setTimeout(() => (fromUrl ? go(fromUrl, false) : goTrash(false)), 0) : 0;
+    const pop = () => (trashInUrl() ? goTrash(false) : go(folderFromUrl(), false));
     window.addEventListener("popstate", pop);
     return () => {
       window.clearTimeout(t);
       window.removeEventListener("popstate", pop);
     };
-  }, [go]);
+  }, [go, goTrash]);
 
   useEffect(() => {
     if (!openId || !store) return;
@@ -226,6 +282,12 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
         );
       }
     });
+  });
+
+  useLayoutEffect(() => {
+    const play = flipPending.current;
+    flipPending.current = null;
+    play?.();
   });
 
   const list = useMemo(() => folders ?? [], [folders]);
@@ -330,16 +392,21 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
     return true;
   };
 
-  const remove = (id: string) => {
+  const remove = async (id: string) => {
     const f = byId(id);
     if (!f) return;
     const nested = !!openId;
     const i = (nested ? (view?.folders ?? []) : list).findIndex((x) => x.id === id);
+    const tile = document.querySelector<HTMLElement>(`[data-tile="${CSS.escape(id)}"]`);
+    persist(store?.remove(id));
+    await flyToBin(tile ? [tile] : []);
+    if (tile) tile.style.visibility = "";
     capture();
     setFolder(id, () => null);
+    setTrashCount((n) => n + 1);
     if (selected === id) setSelected(null);
-    persist(store?.remove(id));
-    say(`“${f.name}” deleted`, () => {
+    say(`“${f.name}” moved to Trash`, () => {
+      setTrashCount((n) => Math.max(0, n - 1));
       capture(f.id);
       const put = (arr: Folder[]) => {
         const next = [...arr];
@@ -355,12 +422,9 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
 
   const addFiles = useCallback(
     async (id: string, picked: File[], scan = false) => {
-      const typed = picked.map(withType);
-      const files = typed.filter((x) => isAllowedType(x.type));
-      const skipped = typed.length - files.length;
+      const files = picked.map(withType);
       const f = byId(id);
-      if (!f || !store) return;
-      if (!files.length) return say(skipped ? "Only PDFs and images can be added" : "Nothing to add");
+      if (!f || !store || !files.length) return;
       const live = store.kind === "google-drive";
       if (live) say(scan && !keepOriginal ? "Preparing scan…" : files.length === 1 ? `Uploading ${files[0].name}…` : `Uploading ${files.length} files…`);
       let result;
@@ -381,8 +445,8 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
       const what = result.saved === 1 ? (files.length === 1 ? files[0].name : "1 file") : `${result.saved} files`;
       say(
         !result.saved
-          ? "Upload failed. Only PDFs and images up to 100 MB can be added."
-          : `Added ${what} to ${f.name}${result.note ? ` (${result.note})` : ""}${result.failed ? `, ${result.failed} failed` : ""}${skipped ? ` · ${skipped} skipped (only PDFs and images)` : ""}`,
+          ? "Upload failed. Files can be up to 1 GB."
+          : `Added ${what} to ${f.name}${result.note ? ` (${result.note})` : ""}${result.failed ? `, ${result.failed} failed` : ""}`,
       );
     },
     [byId, keepOriginal, refresh, say, store],
@@ -399,7 +463,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
         await refresh().catch(() => {});
         const parts = [
           r.saved ? `Added ${filesLabel(r.saved)}${r.folders ? ` in ${r.folders} ${r.folders === 1 ? "folder" : "folders"}` : ""}` : "Nothing was added",
-          r.skipped ? `${r.skipped} skipped (only PDFs and images)` : "",
+          r.skipped ? `${r.skipped} skipped` : "",
           r.failed ? `${r.failed} failed` : "",
         ];
         say(parts.filter(Boolean).join(" · "));
@@ -476,7 +540,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
       say(f.pinned ? "Removed from shelf" : "Pinned to shelf");
     }
     if (a === "important") patch(f.id, { important: !f.important }, filter === "important");
-    if (a === "delete") remove(f.id);
+    if (a === "delete") void remove(f.id);
   };
 
   const onShare = (w: ShareWindow) => {
@@ -496,46 +560,170 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
 
   const files = view?.files ?? [];
 
-  const deleteFile = (file: FileItem) => {
-    const i = files.findIndex((x) => x.id === file.id);
-    const folderId = openId;
-    setView((v) => (v ? { ...v, files: v.files.filter((x) => x.id !== file.id) } : v));
-    setViewer((n) => (n === null ? n : files.length <= 1 ? null : Math.min(n, files.length - 2)));
-    store
-      ?.removeFile(file.id)
-      .then(() =>
-        say(`“${file.name}” deleted`, () => {
-          setView((v) => {
-            if (!v || v.folder.id !== folderId) return v;
-            const next = [...v.files];
-            next.splice(Math.min(i, next.length), 0, file);
-            return { ...v, files: next };
-          });
-          persist(store.restoreFile(file.id).then(() => refresh()));
-        }),
-      )
-      .then(() => refresh().catch(() => {}), (e: unknown) => persist(Promise.reject(e)));
+  const endSelect = () => {
+    setSelecting(false);
+    setChecked(new Set());
+    anchor.current = null;
   };
 
-  const moveFile = (file: FileItem) =>
+  /** Ticks an item. With range (Shift), ticks everything between the last ticked item and this one. */
+  const toggle = (id: string, range: boolean, order: string[]) => {
+    setSelecting(true);
+    setChecked((cur) => {
+      const next = new Set(cur);
+      if (range && anchor.current && order.includes(anchor.current)) {
+        const [a, b] = [order.indexOf(anchor.current), order.indexOf(id)].sort((x, y) => x - y);
+        order.slice(a, b + 1).forEach((x) => next.add(x));
+      } else if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+    anchor.current = id;
+  };
+
+  const elsFor = (root: HTMLElement | null, ids: string[]) =>
+    ids.map((id) => root?.querySelector<HTMLElement>(`[data-key="${CSS.escape(id)}"]`)).filter((e): e is HTMLElement => !!e);
+
+  /** Moves files to the Trash with the bin animation. Undo brings them back. */
+  const trashFiles = async (ids: string[]) => {
+    if (!store || !ids.length) return;
+    const gone = files.filter((f) => ids.includes(f.id));
+    const folderId = openId;
+    endSelect();
+    setViewer(null);
+    const work = each(gone, (f) => store.removeFile(f.id));
+    await flyToBin(elsFor(filesRef.current, ids));
+    flipPending.current = captureFlip(filesRef.current);
+    setView((v) => (v ? { ...v, files: v.files.filter((x) => !ids.includes(x.id)) } : v));
+    setTrashCount((n) => n + gone.length);
+    try {
+      await work;
+    } catch (e) {
+      persist(Promise.reject(e));
+      return;
+    }
+    void refresh().catch(() => {});
+    say(gone.length === 1 ? `“${gone[0].name}” moved to Trash` : `${gone.length} files moved to Trash`, () => {
+      setTrashCount((n) => Math.max(0, n - gone.length));
+      setView((v) => (v && v.folder.id === folderId ? { ...v, files: [...gone, ...v.files.filter((x) => !ids.includes(x.id))] } : v));
+      persist(
+        store.restore(gone.map((f) => ({ kind: "file" as const, id: f.id }))).then(() => {
+          if (trashInUrl()) loadTrash();
+          return refresh();
+        }),
+      );
+    });
+  };
+
+  const deleteFile = (file: FileItem) => {
+    // Close the viewer first so the card can be seen flying into the bin.
+    setViewer(null);
+    requestAnimationFrame(() => void trashFiles([file.id]));
+  };
+
+  const moveFiles = (list: FileItem[]) =>
     setPicker({
-      title: `Move “${file.name}”`,
+      title: list.length === 1 ? `Move “${list[0].name}”` : `Move ${list.length} files`,
       action: "Move",
       current: openId,
       start: view?.path,
       onPick: (c) => {
         setPicker(null);
         setViewer(null);
-        setView((v) => (v ? { ...v, files: v.files.filter((x) => x.id !== file.id) } : v));
-        store
-          ?.moveFile(file.id, c.id)
+        endSelect();
+        const ids = list.map((f) => f.id);
+        flipPending.current = captureFlip(filesRef.current);
+        setView((v) => (v ? { ...v, files: v.files.filter((x) => !ids.includes(x.id)) } : v));
+        each(list, (f) => store!.moveFile(f.id, c.id))
           .then(() => {
-            say(`Moved to ${c.name}`);
+            say(`Moved ${list.length === 1 ? `“${list[0].name}”` : `${list.length} files`} to ${c.name}`);
             return refresh();
           })
           .catch((e: unknown) => persist(Promise.reject(e)));
       },
     });
+  const moveFile = (file: FileItem) => moveFiles([file]);
+
+  /* Trash actions */
+
+  const trashRefs = (ids: string[]) => (trash ?? []).filter((t) => ids.includes(t.id)).map(({ kind, id }) => ({ kind, id }));
+
+  const restoreItems = async (ids: string[]) => {
+    if (!store || !ids.length) return;
+    const refs = trashRefs(ids);
+    endSelect();
+    const work = store.restore(refs);
+    await popOut(elsFor(trashRef.current, ids));
+    flipPending.current = captureFlip(trashRef.current);
+    setTrash((t) => t?.filter((x) => !ids.includes(x.id)) ?? t);
+    setTrashCount((n) => Math.max(0, n - refs.length));
+    try {
+      await work;
+      say(refs.length === 1 ? "Restored" : `${refs.length} items restored`);
+    } catch (e) {
+      persist(Promise.reject(e));
+    }
+    void refresh().catch(() => {});
+  };
+
+  const deleteForever = (ids: string[]) => {
+    if (!store || !ids.length) return;
+    const refs = trashRefs(ids);
+    const one = refs.length === 1 ? (trash ?? []).find((t) => t.id === refs[0].id) : null;
+    setConfirm({
+      title: one ? `Delete “${one.name}” for good?` : `Delete ${refs.length} items for good?`,
+      body: "This frees the space in your Google Drive. It cannot be undone.",
+      action: "Delete for good",
+      run: async () => {
+        endSelect();
+        const work = store.deleteForever(refs);
+        await shred(elsFor(trashRef.current, ids));
+        flipPending.current = captureFlip(trashRef.current);
+        setTrash((t) => t?.filter((x) => !ids.includes(x.id)) ?? t);
+        setTrashCount((n) => Math.max(0, n - refs.length));
+        try {
+          await work;
+          say(refs.length === 1 ? "Deleted for good" : `${refs.length} items deleted for good`);
+          loadUsage();
+        } catch (e) {
+          persist(Promise.reject(e));
+          loadTrash();
+        }
+      },
+    });
+  };
+
+  const emptyTrash = () => {
+    if (!store || !trash?.length) return;
+    const n = trash.length;
+    setConfirm({
+      title: "Empty the Trash?",
+      body: `${n} ${n === 1 ? "item is" : "items are"} deleted for good and the space in your Google Drive is freed. This cannot be undone.`,
+      action: "Empty Trash",
+      run: async () => {
+        endSelect();
+        const work = store.emptyTrash();
+        await shred(elsFor(trashRef.current, trash.map((t) => t.id)));
+        setTrash([]);
+        setTrashCount(0);
+        try {
+          await work;
+          say("Trash emptied");
+          loadUsage();
+        } catch (e) {
+          persist(Promise.reject(e));
+          loadTrash();
+        }
+      },
+    });
+  };
+
+  const trashMenu = (it: TrashItem): MenuItem[] => [
+    { label: "Restore", onSelect: () => void restoreItems([it.id]) },
+    { label: "Select", onSelect: () => toggle(it.id, false, (trash ?? []).map((t) => t.id)) },
+    "divider",
+    { label: "Delete for good", danger: true, onSelect: () => deleteForever([it.id]) },
+  ];
 
   const renameFile = (file: FileItem, name: string) => {
     setRenaming(null);
@@ -545,10 +733,15 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
     persist(store?.renameFile(file.id, clean).then(() => say("Renamed")));
   };
 
-  const fileItems = (file: FileItem, inViewer: boolean) => {
+  const fileItems = (file: FileItem, inViewer: boolean): MenuItem[] => {
     const drive = store?.driveUrl(file);
     return [
-      ...(inViewer ? [] : [{ label: "Open", hint: "↵", onSelect: () => setViewer(files.findIndex((x) => x.id === file.id)) }]),
+      ...(inViewer
+        ? []
+        : [
+            { label: "Open", hint: "↵", onSelect: () => setViewer(files.findIndex((x) => x.id === file.id)) },
+            { label: "Select", onSelect: () => toggle(file.id, false, files.map((x) => x.id)) },
+          ]),
       {
         label: "Download",
         onSelect: () => {
@@ -561,8 +754,8 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
       { label: "Rename", onSelect: () => setRenaming(file) },
       { label: "Move to…", onSelect: () => moveFile(file) },
       ...(drive ? [{ label: "Open in Google Drive", onSelect: () => window.open(drive, "_blank", "noopener,noreferrer") }] : []),
-      "divider" as const,
-      { label: "Delete", danger: true, onSelect: () => deleteFile(file) },
+      "divider",
+      { label: "Move to Trash", danger: true, onSelect: () => deleteFile(file) },
     ];
   };
 
@@ -601,8 +794,25 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      if (t.closest?.("input, textarea, [role=menu], [role=dialog]") || viewer !== null || sheet || picker || renaming) return;
+      if (t.closest?.("input, textarea, [role=menu], [role=dialog]") || viewer !== null || sheet || picker || renaming || confirm) return;
+      const order = trashOpen ? (trash ?? []).map((x) => x.id) : files.map((x) => x.id);
+      if ((openId || trashOpen) && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a" && order.length) {
+        e.preventDefault();
+        setSelecting(true);
+        setChecked(new Set(order));
+        return;
+      }
+      if (selecting) {
+        if (e.key === "Escape") return endSelect();
+        if ((e.key === "Delete" || e.key === "Backspace") && checked.size) {
+          e.preventDefault();
+          if (trashOpen) deleteForever([...checked]);
+          else void trashFiles([...checked]);
+        }
+        return;
+      }
       if (e.key === "Escape") {
+        if (trashOpen) return go(null);
         if (selected) return setSelected(null);
         if (openId) return go(view && view.path.length > 1 ? view.path[view.path.length - 2].id : null);
         return;
@@ -616,7 +826,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
         setEditing(selected);
       } else if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
-        remove(selected);
+        void remove(selected);
       } else if (e.key.toLowerCase() === "s" && !e.metaKey && !e.ctrlKey && !openId) {
         const f = byId(selected);
         if (f) patch(f.id, { starred: !f.starred }, filter === "starred");
@@ -708,7 +918,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
         <nav className="nav" aria-label="Main">
           <a
             href="/app"
-            aria-current={openId ? undefined : "page"}
+            aria-current={openId || trashOpen ? undefined : "page"}
             onClick={(e) => {
               e.preventDefault();
               go(null);
@@ -716,7 +926,16 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
           >
             Home
           </a>
-          <span title="Arrives in a later version">Shares</span>
+          <a
+            href="/app?view=trash"
+            aria-current={trashOpen ? "page" : undefined}
+            onClick={(e) => {
+              e.preventDefault();
+              goTrash();
+            }}
+          >
+            Trash{trashCount ? <span className="nbadge">{trashCount}</span> : null}
+          </a>
         </nav>
         <label className="search">
           <SearchIcon />
@@ -764,8 +983,26 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
         />
       )}
 
-      {openId && store ? (
+      {trashOpen && store ? (
+        <TrashView
+          store={store}
+          items={trash}
+          gridRef={trashRef}
+          selecting={selecting}
+          checked={checked}
+          onBack={() => go(null)}
+          onSelectMode={() => (selecting ? endSelect() : setSelecting(true))}
+          onToggle={(id, range) => toggle(id, range, (trash ?? []).map((t) => t.id))}
+          onMenu={(item, x, y) => setCtx({ x, y, label: `${item.name} actions`, items: trashMenu(item) })}
+          onEmpty={emptyTrash}
+        />
+      ) : openId && store ? (
         <FolderView
+          filesRef={filesRef}
+          selecting={selecting}
+          checked={checked}
+          onSelectMode={() => (selecting ? endSelect() : setSelecting(true))}
+          onToggle={(id, range) => toggle(id, range, files.map((f) => f.id))}
           store={store}
           contents={view}
           tiles={tiles(view?.folders ?? [], true)}
@@ -776,7 +1013,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
           onNewFolder={startDraft}
           onAdd={() => setSheet(true)}
           onOpenFile={setViewer}
-          onFileMenu={(file, x, y) => setFileMenu({ file, x, y })}
+          onFileMenu={(file, x, y) => setCtx({ x, y, label: `${file.name} actions`, items: fileItems(file, false) })}
           onDragState={(on) => setDropping(on ? "view" : null)}
           onDrop={(dt) => dropData(openId, dt)}
         />
@@ -894,12 +1131,48 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
         </main>
       )}
 
+      {selecting && (openId || trashOpen) ? (
+        <SelectBar
+          count={checked.size}
+          total={trashOpen ? (trash?.length ?? 0) : files.length}
+          onCancel={endSelect}
+          onAll={() => {
+            const all = trashOpen ? (trash ?? []).map((t) => t.id) : files.map((f) => f.id);
+            setChecked(checked.size === all.length ? new Set() : new Set(all));
+          }}
+          actions={
+            trashOpen
+              ? [
+                  { label: "Restore", icon: <RestoreIcon />, onClick: () => void restoreItems([...checked]) },
+                  { label: "Delete", icon: <TrashIcon />, danger: true, onClick: () => deleteForever([...checked]) },
+                ]
+              : [
+                  { label: "Move", icon: <MoveIcon />, onClick: () => moveFiles(files.filter((f) => checked.has(f.id))) },
+                  {
+                    label: "Download",
+                    icon: <DownloadIcon />,
+                    disabled: checked.size !== 1,
+                    onClick: () => {
+                      const f = files.find((x) => checked.has(x.id));
+                      if (!f || !store) return;
+                      const a = document.createElement("a");
+                      a.href = store.fileUrl(f, true);
+                      a.download = f.name;
+                      a.click();
+                    },
+                  },
+                  { label: "Trash", icon: <TrashIcon />, danger: true, onClick: () => void trashFiles([...checked]) },
+                ]
+          }
+        />
+      ) : (
       <nav className="dock glass" aria-label="App">
-        <button type="button" aria-label="Home" aria-current={openId ? undefined : "page"} onClick={() => go(null)}>
+        <button type="button" aria-label="Home" aria-current={openId || trashOpen ? undefined : "page"} onClick={() => go(null)}>
           <HomeIcon />
         </button>
-        <button type="button" aria-label="Shares" onClick={() => say("Share links arrive in a later version")}>
-          <LinkIcon />
+        <button type="button" aria-label={trashCount ? `Trash, ${trashCount} items` : "Trash"} aria-current={trashOpen ? "page" : undefined} onClick={() => goTrash()}>
+          <TrashIcon />
+          {trashCount ? <span className="nbadge">{trashCount}</span> : null}
         </button>
         <button type="button" className="plus" aria-label="Add" aria-haspopup="dialog" aria-expanded={sheet} onClick={() => setSheet(true)}>
           <PlusIcon width={26} height={26} />
@@ -911,12 +1184,13 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
           <UserIcon />
         </button>
       </nav>
+      )}
 
       <input
         ref={fileInput}
         type="file"
         multiple
-        accept="image/*,application/pdf,.heic,.heif"
+        
         hidden
         onChange={(e) => {
           fromInput(Array.from(e.target.files ?? []));
@@ -978,13 +1252,14 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
           index={viewer}
           onIndex={setViewer}
           onClose={() => setViewer(null)}
-          onMenu={(file, x, y) => setFileMenu({ file, x, y })}
+          onMenu={(file, x, y) => setCtx({ x, y, label: `${file.name} actions`, items: fileItems(file, true) })}
         />
       )}
 
-      {fileMenu && (
-        <Menu x={fileMenu.x} y={fileMenu.y} label={`${fileMenu.file.name} actions`} items={fileItems(fileMenu.file, viewer !== null)} onClose={() => setFileMenu(null)} />
-      )}
+      {ctx && <Menu x={ctx.x} y={ctx.y} label={ctx.label} items={ctx.items} onClose={() => setCtx(null)} />}
+
+      {confirm && <ConfirmSheet title={confirm.title} body={confirm.body} confirm={confirm.action} onConfirm={confirm.run} onClose={() => setConfirm(null)} />}
+
 
       {sheet && <AddSheet target={openId ? (view?.folder.name ?? null) : null} onPick={add} onClose={() => setSheet(false)} />}
 

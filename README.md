@@ -13,6 +13,7 @@ Mappe is a free, open-source personal document vault. Snap or upload a letter, g
 | 1 | Folders: liquid-glass design, inline naming that glides into place, double-tap rename, colours, star, pin, important, drop or paste files | Done |
 | 1 | Google sign-in with an email allowlist, files stored in your Drive, camera scans saved as compact PDFs | Done (v0.2.0) |
 | 1 | Open folders, folders inside folders, full-screen viewer for PDFs and photos, rename, move and delete files, upload whole folders, a + menu on phones | Done (v0.3.0) |
+| 1 | Any file type, select many files at once, a Trash with restore and delete for good, previews for video, audio, text and CSV | Done (v0.4.0) |
 | 2 | Profile with multi-country phone numbers, IDs, insurance, bank, education, jobs | Planned |
 | 2 | Public profile card (like Linktree) with QR, Generate and Freeze | Planned |
 | 3 | Bank-card style share cards with colours, themes, notes, expiry, PIN, revoke; QR scanner | Planned |

@@ -6,6 +6,25 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-09
+
+### Added
+- Select many files at once: long-press or right-click a file and choose Select, then tick more. Select all, Cmd/Ctrl-click and Shift-click work too, and Cmd/Ctrl+A selects everything in the folder.
+- A bar at the bottom while selecting: Move, Download and Move to Trash for all of them in one go.
+- Trash: deleted files and folders wait there for 30 days. Restore them, delete them for good to free the space in Google Drive, or empty the whole Trash. The Trash shows how many items it holds in the dock and the top bar.
+- A delete animation made for Mappe: the cards arc into a glass bin that rises from the bottom, the lid closes and the bin shows how many went in. Deleting for good runs the cards through a shredder; restored items float away.
+- Any kind of file can be uploaded now, up to 1 GB each: text, CSV, Word, ZIP, video, audio and more.
+- The viewer plays videos and audio, shows text files, and shows CSV files as a table. Other files get a Download and an Open in Google Drive button.
+
+### Changed
+- Deleting a file from the viewer closes the viewer, instead of jumping to the next file.
+- Deleting moves files and folders to the Trash; the toast says so and Undo still works.
+- The Shares placeholder in the dock is replaced by the Trash.
+
+### Security
+- Only safe types are shown inline (PDF, common images, video, audio). Text files are sent as plain text. Everything else is always a download.
+- Deleting for good only works on items already in the Trash.
+
 ## [0.3.0] - 2026-12-08
 
 ### Added
@@ -19,7 +38,7 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
 ### Changed
 - Uploads no longer go to whichever folder happened to be selected. Inside a folder they go there; on the home screen Mappe asks which folder.
 - Tap opens a folder, double-tap still renames. Enter opens the selected folder, F2 renames.
-- Files that are not PDFs or images are skipped with a note, instead of counted as failed.
+- Files that are not PDFs or images are skipped with a note, instead of counted as failed. (Since 0.4.0 every type is accepted.)
 
 ### Security
 - File content and previews stream through Mappe after a session check; Drive ids never reach the browser.

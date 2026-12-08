@@ -15,13 +15,15 @@ Every copy is separate: your copy, your Google Drive, your database, your keys. 
 |---|---|
 | F-1 | Sign in with Google. Only addresses in `ALLOWED_EMAILS` get in. |
 | F-2 | Create, rename, colour, star, pin and delete folders. Deleting can be undone. |
-| F-3 | Upload PDFs and images by button, drag and drop, paste or phone camera. Files are stored in the user's Google Drive, inside a folder named `Mappe`. |
+| F-3 | Upload any kind of file (up to 1 GB each) by button, drag and drop, paste or phone camera. Files are stored in the user's Google Drive, inside a folder named `Mappe`. |
 | F-4 | Camera scans are turned into a small, sharp PDF in the browser (300 DPI). A switch keeps the original photo instead. |
 | F-5 | Show how much Google Drive storage is used. |
 | F-6 | Without any keys, run as a demo that saves folders in the browser only. |
 | F-7 | Open a folder to see its subfolders and files. Folders can hold folders, up to 12 levels deep. |
-| F-8 | Open PDFs and photos in a full-screen viewer, download them, or open them in Google Drive. Rename, move and delete files (with Undo). |
+| F-8 | Open files in a full-screen viewer: PDFs, photos, videos, audio, text and CSV (as a table). Other types can be downloaded or opened in Google Drive. Rename, move and delete files (with Undo). |
 | F-9 | Upload a whole folder with its subfolders. The same structure is created in Drive. Uploading on the home screen asks which folder the files go into. |
+| F-10 | Select many files at once (long-press, Select all, Cmd/Ctrl or Shift-click) and move, download or delete them together. |
+| F-11 | Deleted files and folders go to the Trash for 30 days. They can be restored or deleted for good, which frees the space in Google Drive. |
 
 ### 1.2 Quality and security requirements
 
@@ -33,7 +35,7 @@ Every copy is separate: your copy, your Google Drive, your database, your keys. 
 | S-4 | Sign-in uses PKCE and a random state value. |
 | S-5 | No secrets in the repository. All keys live in environment variables. |
 | S-6 | Strict security headers on every page (CSP, HSTS, no framing). |
-| S-7 | Files are streamed through Mappe's server after a session check. The browser never gets Drive file ids or links, and only PDFs and images are shown inline; anything else is downloaded. Only Mappe itself may frame a file. |
+| S-7 | Files are streamed through Mappe's server after a session check. The browser never gets Drive file ids or links, and only safe types are shown inline (PDF, common images, video, audio; text as plain text); anything else is downloaded. Only Mappe itself may frame a file. |
 | P-1 | Files go straight from the browser to Google Drive, so large files never pass through the server. |
 
 ### 1.3 How the parts fit together
@@ -203,6 +205,7 @@ Keep a private backup of `ENCRYPTION_KEY`, for example in a password manager. If
 - [ ] Creating, renaming and recolouring a folder also changes it in Drive.
 - [ ] Uploading a PDF puts it in the matching Drive folder, and the file count goes up.
 - [ ] On a phone, the camera button saves a scan as a small PDF.
+- [ ] Deleting a file puts it in the Trash; Delete for good there removes it from Drive (check the Drive trash too).
 - [ ] The storage bar shows your Drive usage.
 
 ---

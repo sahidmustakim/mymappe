@@ -1,7 +1,7 @@
 import "server-only";
-import { MAX_NAME, STARTER_FOLDERS, isHexColor, type Crumb, type FileItem, type Folder, type FolderContents } from "@/lib/folders";
+import { MAX_NAME, STARTER_FOLDERS, TRASH_DAYS, isHexColor, type Crumb, type FileItem, type Folder, type FolderContents, type TrashItem } from "@/lib/folders";
 import { db } from "./db";
-import { createFolder, ensureRoot, getFile, updateFile } from "./google";
+import { createFolder, deleteForever, ensureRoot, getFile, updateFile } from "./google";
 
 /** Deepest nesting allowed. Real paperwork rarely goes past four or five levels. */
 export const MAX_DEPTH = 12;
@@ -320,4 +320,112 @@ export async function setFileTrashed(userId: string, id: string, trashed: boolea
   const [u] = (await sql`
     update files set deleted_at = ${trashed ? new Date().toISOString() : null} where id = ${id} returning *`) as FileRow[];
   return toFile(u);
+}
+
+/* Trash */
+
+type Lite = { id: string; name: string; color: string; parent_id: string | null; deleted_at: string | null; drive_id: string | null };
+
+async function allFolders(userId: string): Promise<Map<string, Lite>> {
+  const sql = await db();
+  const rows = (await sql`select id, name, color, parent_id, deleted_at, drive_id from folders where user_id = ${userId}`) as Lite[];
+  return new Map(rows.map((r) => [r.id, r]));
+}
+
+/** True if this folder or one above it is in the Trash. */
+function inDeleted(map: Map<string, Lite>, id: string | null): boolean {
+  for (let f = id ? map.get(id) : undefined, n = 0; f && n <= MAX_DEPTH + 2; f = f.parent_id ? map.get(f.parent_id) : undefined, n++) {
+    if (f.deleted_at) return true;
+  }
+  return false;
+}
+
+function where(map: Map<string, Lite>, id: string | null): string {
+  const names: string[] = [];
+  for (let f = id ? map.get(id) : undefined, n = 0; f && n <= MAX_DEPTH + 2; f = f.parent_id ? map.get(f.parent_id) : undefined, n++) names.unshift(f.name);
+  return names.join(" / ");
+}
+
+/**
+ * The Trash: files deleted on their own and the top-most deleted folders. Anything deleted more than
+ * 30 days ago is already gone from Drive (Google empties its trash then), so its record is dropped here.
+ */
+export async function listTrash(userId: string): Promise<TrashItem[]> {
+  const sql = await db();
+  await sql`delete from files where user_id = ${userId} and deleted_at < now() - make_interval(days => ${TRASH_DAYS})`;
+  await sql`delete from folders where user_id = ${userId} and deleted_at < now() - make_interval(days => ${TRASH_DAYS})`;
+  const map = await allFolders(userId);
+  const items: TrashItem[] = [];
+  for (const f of map.values()) {
+    if (!f.deleted_at || inDeleted(map, f.parent_id)) continue;
+    const r = await findRow(userId, f.id);
+    items.push({ kind: "folder", id: f.id, name: f.name, color: f.color, size: 0, files: Number(r?.files) || 0, deletedAt: new Date(f.deleted_at).getTime(), from: where(map, f.parent_id) });
+  }
+  const files = (await sql`select * from files where user_id = ${userId} and deleted_at is not null`) as FileRow[];
+  for (const r of files) {
+    if (inDeleted(map, r.folder_id)) continue;
+    items.push({ kind: "file", id: r.id, name: r.name, mime: r.mime ?? "application/octet-stream", size: Number(r.size) || 0, deletedAt: new Date(r.deleted_at!).getTime(), from: where(map, r.folder_id) });
+  }
+  return items.sort((a, b) => b.deletedAt - a.deletedAt);
+}
+
+export type TrashRef = { kind: "file" | "folder"; id: string };
+
+/** Puts items back where they were. A folder that was inside a deleted folder brings its parents back too. */
+export async function restoreItems(userId: string, refs: TrashRef[]): Promise<number> {
+  const sql = await db();
+  const map = await allFolders(userId);
+  let n = 0;
+  const restoreFolder = async (id: string | null) => {
+    for (let f = id ? map.get(id) : undefined, d = 0; f && d <= MAX_DEPTH + 2; f = f.parent_id ? map.get(f.parent_id) : undefined, d++) {
+      if (!f.deleted_at) continue;
+      if (f.drive_id) await updateFile(userId, f.drive_id, { trashed: false }).catch(() => null);
+      await sql`update folders set deleted_at = null where id = ${f.id} and user_id = ${userId}`;
+      f.deleted_at = null;
+    }
+  };
+  for (const ref of refs) {
+    if (ref.kind === "folder") {
+      if (!map.has(ref.id)) continue;
+      await restoreFolder(ref.id);
+      n++;
+    } else {
+      const r = await fileRow(userId, ref.id, true);
+      if (!r) continue;
+      await restoreFolder(r.folder_id);
+      await updateFile(userId, r.drive_id, { trashed: false }).catch(() => null);
+      await sql`update files set deleted_at = null where id = ${r.id}`;
+      n++;
+    }
+  }
+  return n;
+}
+
+/** Deletes items from Drive for good, which frees the storage, and forgets them. Only items already in the Trash. */
+export async function deleteItems(userId: string, refs: TrashRef[]): Promise<number> {
+  const sql = await db();
+  const map = await allFolders(userId);
+  let n = 0;
+  for (const ref of refs) {
+    if (ref.kind === "folder") {
+      const f = map.get(ref.id);
+      if (!f || !inDeleted(map, f.id)) continue;
+      // Deleting a Drive folder deletes everything inside it. The database follows through "on delete cascade".
+      if (f.drive_id) await deleteForever(userId, f.drive_id);
+      await sql`delete from folders where id = ${f.id} and user_id = ${userId}`;
+      n++;
+    } else {
+      const r = await fileRow(userId, ref.id, true);
+      if (!r || (!r.deleted_at && !inDeleted(map, r.folder_id))) continue;
+      await deleteForever(userId, r.drive_id);
+      await sql`delete from files where id = ${r.id}`;
+      n++;
+    }
+  }
+  return n;
+}
+
+export async function emptyTrash(userId: string): Promise<number> {
+  const items = await listTrash(userId);
+  return deleteItems(userId, items.map(({ kind, id }) => ({ kind, id })));
 }

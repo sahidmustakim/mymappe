@@ -12,8 +12,10 @@ const csp = [
   "font-src 'self'",
   // The file viewer frames PDFs from this site (and from memory in demo mode), nothing else.
   "frame-src 'self' blob:",
+  // Videos and audio play from this site (and from memory in demo mode).
+  "media-src 'self' blob:",
   // Uploads go from the browser straight to Google Drive's upload endpoint.
-  `connect-src 'self' https://www.googleapis.com${isDev ? " ws:" : ""}`,
+  `connect-src 'self' blob: https://www.googleapis.com${isDev ? " ws:" : ""}`,
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",

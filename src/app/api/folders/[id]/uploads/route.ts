@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { cleanFileName, isAllowedType, MAX_UPLOAD_BYTES } from "@/lib/uploads";
+import { cleanFileName, isValidMime, MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/lib/uploads";
 import { driveFolderId } from "@/lib/server/folders";
 import { startUpload } from "@/lib/server/google";
 import { UUID, apiError, requireUser } from "@/lib/server/guard";
@@ -13,12 +13,10 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/folders/[id
 
   const b = (await req.json().catch(() => null)) as { name?: unknown; mime?: unknown; size?: unknown } | null;
   const name = cleanFileName(b?.name);
-  const mime = typeof b?.mime === "string" ? b.mime : "";
+  const mime = isValidMime(b?.mime) ? b.mime : "application/octet-stream";
   const size = Number(b?.size);
-  if (!name || !isAllowedType(mime) || !Number.isFinite(size) || size <= 0) {
-    return NextResponse.json({ error: "Only PDFs and images can be uploaded" }, { status: 400 });
-  }
-  if (size > MAX_UPLOAD_BYTES) return NextResponse.json({ error: "Files can be up to 100 MB" }, { status: 413 });
+  if (!name || !Number.isFinite(size) || size < 0) return NextResponse.json({ error: "Bad file" }, { status: 400 });
+  if (size > MAX_UPLOAD_BYTES) return NextResponse.json({ error: `Files can be up to ${MAX_UPLOAD_LABEL}` }, { status: 413 });
 
   try {
     const parent = await driveFolderId(user.id, id);

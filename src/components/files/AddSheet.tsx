@@ -7,7 +7,7 @@ import Sheet from "./Sheet";
 export type AddKind = "files" | "photos" | "scan" | "folder" | "new-folder";
 
 const OPTIONS: { kind: AddKind; label: string; hint: string; Icon: ComponentType<SVGProps<SVGSVGElement>> }[] = [
-  { kind: "files", label: "Files", hint: "PDFs and images", Icon: FilesIcon },
+  { kind: "files", label: "Files", hint: "Any kind of file", Icon: FilesIcon },
   { kind: "photos", label: "Photos", hint: "From your library", Icon: PhotoIcon },
   { kind: "scan", label: "Scan", hint: "Camera to small PDF", Icon: ScanIcon },
   { kind: "folder", label: "Folder", hint: "Keeps its subfolders", Icon: FolderUpIcon },

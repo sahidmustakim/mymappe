@@ -1,10 +1,11 @@
-import { MAX_NAME, STARTER_FOLDERS, safeColor, type FileItem, type Folder } from "@/lib/folders";
-import { isAllowedType } from "@/lib/uploads";
+import { MAX_NAME, STARTER_FOLDERS, safeColor, type FileItem, type Folder, type TrashItem } from "@/lib/folders";
+import { mimeOf } from "@/lib/uploads";
 import type { FolderStore } from "./types";
 
 const KEY = "mymappe:demo:folders:v1";
 
-type DemoFile = { item: FileItem; folderId: string; url: string; deleted: boolean };
+type DemoFolder = Folder & { deletedAt?: number | null };
+type DemoFile = { item: FileItem; folderId: string; url: string; deletedAt: number | null };
 
 /**
  * Browser-only store used until Google Drive is connected.
@@ -14,7 +15,7 @@ type DemoFile = { item: FileItem; folderId: string; url: string; deleted: boolea
 export function createDemoStore(): FolderStore {
   const files = new Map<string, DemoFile>();
 
-  const read = (): Folder[] | null => {
+  const read = (): DemoFolder[] | null => {
     try {
       const raw: unknown = JSON.parse(localStorage.getItem(KEY) ?? "null");
       if (!Array.isArray(raw)) return null;
@@ -30,39 +31,35 @@ export function createDemoStore(): FolderStore {
           pinned: !!o.pinned,
           createdAt: Number(o.createdAt) || 0,
           parentId: typeof o.parentId === "string" ? o.parentId : null,
+          deletedAt: Number(o.deletedAt) || null,
         }));
     } catch {
       return null;
     }
   };
-  const write = (list: Folder[]) => {
+  const write = (list: DemoFolder[]) => {
     try {
       localStorage.setItem(KEY, JSON.stringify(list.map((f) => ({ ...f, files: 0 }))));
     } catch {
       /* private mode or full storage: the UI keeps working in memory */
     }
   };
-  const seed = (): Folder[] => {
-    const now = Date.now();
-    return STARTER_FOLDERS.map((f, i) => ({
-      ...f,
-      id: crypto.randomUUID(),
-      files: 0,
-      starred: false,
-      createdAt: now - (i + 1) * 60_000,
-      parentId: null,
-    }));
-  };
-  const all = () => {
+  const all = (): DemoFolder[] => {
     const existing = read();
     if (existing) return existing;
-    const fresh = seed();
+    const now = Date.now();
+    const fresh = STARTER_FOLDERS.map((f, i) => ({ ...f, id: crypto.randomUUID(), files: 0, starred: false, createdAt: now - (i + 1) * 60_000, parentId: null }));
     write(fresh);
     return fresh;
   };
-  /** Files anywhere inside a folder, like the server counts them. */
-  const counted = (list: Folder[], f: Folder): Folder => {
-    const ids = new Set([f.id]);
+  const byId = (list: DemoFolder[], id: string | null | undefined) => (id ? list.find((x) => x.id === id) : undefined);
+  /** True if the folder or one above it is deleted. */
+  const gone = (list: DemoFolder[], id: string | null | undefined) => {
+    for (let f = byId(list, id); f; f = byId(list, f.parentId)) if (f.deletedAt) return true;
+    return false;
+  };
+  const tree = (list: DemoFolder[], id: string) => {
+    const ids = new Set([id]);
     for (let grew = true; grew; ) {
       grew = false;
       for (const x of list) {
@@ -72,12 +69,24 @@ export function createDemoStore(): FolderStore {
         }
       }
     }
-    let n = 0;
-    for (const d of files.values()) if (!d.deleted && ids.has(d.folderId)) n++;
-    return { ...f, files: n };
+    return ids;
   };
-  const children = (list: Folder[], parent: string | null) =>
-    list.filter((f) => (f.parentId ?? null) === parent).map((f) => counted(list, f));
+  /** Files anywhere inside a folder, like the server counts them. */
+  const counted = (list: DemoFolder[], f: DemoFolder): Folder => {
+    const ids = tree(list, f.id);
+    let n = 0;
+    for (const d of files.values()) if (!d.deletedAt && ids.has(d.folderId)) n++;
+    const { deletedAt: _, ...rest } = f;
+    void _;
+    return { ...rest, files: n };
+  };
+  const children = (list: DemoFolder[], parent: string | null) =>
+    list.filter((f) => (f.parentId ?? null) === parent && !f.deletedAt).map((f) => counted(list, f));
+  const where = (list: DemoFolder[], id: string | null | undefined) => {
+    const names: string[] = [];
+    for (let f = byId(list, id); f; f = byId(list, f.parentId)) names.unshift(f.name);
+    return names.join(" / ");
+  };
   const fail = (msg: string): never => {
     throw new Error(msg);
   };
@@ -90,42 +99,33 @@ export function createDemoStore(): FolderStore {
     },
     async open(id) {
       const list = all();
-      const folder = list.find((f) => f.id === id) ?? fail("This folder no longer exists");
+      const folder = byId(list, id);
+      if (!folder || gone(list, id)) fail("This folder no longer exists");
       const path = [];
-      for (let f: Folder | undefined = folder; f; f = list.find((x) => x.id === f!.parentId)) {
-        path.unshift({ id: f.id, name: f.name, color: f.color });
-      }
+      for (let f = folder; f; f = byId(list, f.parentId)) path.unshift({ id: f.id, name: f.name, color: f.color });
       return {
-        folder: counted(list, folder),
+        folder: counted(list, folder!),
         path,
         folders: children(list, id),
-        files: [...files.values()].filter((d) => d.folderId === id && !d.deleted).map((d) => d.item).reverse(),
+        files: [...files.values()].filter((d) => d.folderId === id && !d.deletedAt).map((d) => d.item).reverse(),
       };
     },
     async upsert(folder) {
       const list = read() ?? [];
       const i = list.findIndex((f) => f.id === folder.id);
-      if (i >= 0) list[i] = { ...folder, parentId: list[i].parentId };
+      if (i >= 0) list[i] = { ...folder, parentId: list[i].parentId, deletedAt: null };
       else list.push(folder);
       write(list);
     },
     async remove(id) {
       const list = read() ?? [];
-      const gone = new Set([id]);
-      for (let grew = true; grew; ) {
-        grew = false;
-        for (const x of list) {
-          if (x.parentId && gone.has(x.parentId) && !gone.has(x.id)) {
-            gone.add(x.id);
-            grew = true;
-          }
-        }
-      }
-      write(list.filter((f) => !gone.has(f.id)));
+      const f = byId(list, id);
+      if (f) f.deletedAt = Date.now();
+      write(list);
     },
     async ensureFolder(parentId, name, color) {
       const list = all();
-      const found = list.find((f) => (f.parentId ?? null) === parentId && f.name.toLowerCase() === name.toLowerCase());
+      const found = list.find((f) => (f.parentId ?? null) === parentId && !f.deletedAt && f.name.toLowerCase() === name.toLowerCase());
       if (found) return counted(list, found);
       const f: Folder = { id: crypto.randomUUID(), name, color, files: 0, starred: false, important: false, pinned: false, createdAt: Date.now(), parentId };
       write([...list, f]);
@@ -133,19 +133,14 @@ export function createDemoStore(): FolderStore {
     },
     async addFiles(id, picked) {
       const added: FileItem[] = [];
-      let failed = 0;
       for (const f of picked) {
-        if (!isAllowedType(f.type)) {
-          failed++;
-          continue;
-        }
-        const item: FileItem = { id: crypto.randomUUID(), name: f.name, mime: f.type, size: f.size, createdAt: Date.now() };
-        files.set(item.id, { item, folderId: id, url: URL.createObjectURL(f), deleted: false });
+        const item: FileItem = { id: crypto.randomUUID(), name: f.name, mime: mimeOf(f), size: f.size, createdAt: Date.now() };
+        files.set(item.id, { item, folderId: id, url: URL.createObjectURL(f), deletedAt: null });
         added.push(item);
       }
       const list = all();
-      const folder = list.find((x) => x.id === id);
-      return { files: folder ? counted(list, folder).files : 0, saved: added.length, failed, added };
+      const folder = byId(list, id);
+      return { files: folder ? counted(list, folder).files : 0, saved: added.length, failed: 0, added };
     },
     async renameFile(id, name) {
       const d = file(id);
@@ -158,10 +153,10 @@ export function createDemoStore(): FolderStore {
       return d.item;
     },
     async removeFile(id) {
-      file(id).deleted = true;
+      file(id).deletedAt = Date.now();
     },
     async restoreFile(id) {
-      file(id).deleted = false;
+      file(id).deletedAt = null;
     },
     fileUrl(item) {
       return files.get(item.id)?.url ?? "";
@@ -171,6 +166,61 @@ export function createDemoStore(): FolderStore {
     },
     driveUrl() {
       return null;
+    },
+    async listTrash() {
+      const list = all();
+      const items: TrashItem[] = [];
+      for (const f of list) {
+        if (!f.deletedAt || gone(list, f.parentId)) continue;
+        const ids = tree(list, f.id);
+        const n = [...files.values()].filter((d) => ids.has(d.folderId)).length;
+        items.push({ kind: "folder", id: f.id, name: f.name, color: f.color, size: 0, files: n, deletedAt: f.deletedAt, from: where(list, f.parentId) });
+      }
+      for (const d of files.values()) {
+        if (!d.deletedAt || gone(list, d.folderId)) continue;
+        items.push({ kind: "file", id: d.item.id, name: d.item.name, mime: d.item.mime, size: d.item.size, deletedAt: d.deletedAt, from: where(list, d.folderId) });
+      }
+      return items.sort((a, b) => b.deletedAt - a.deletedAt);
+    },
+    async restore(refs) {
+      const list = all();
+      const up = (id: string | null | undefined) => {
+        for (let f = byId(list, id); f; f = byId(list, f.parentId)) f.deletedAt = null;
+      };
+      for (const r of refs) {
+        if (r.kind === "folder") up(r.id);
+        else {
+          const d = files.get(r.id);
+          if (d) {
+            d.deletedAt = null;
+            up(d.folderId);
+          }
+        }
+      }
+      write(list);
+    },
+    async deleteForever(refs) {
+      let list = all();
+      for (const r of refs) {
+        if (r.kind === "file") {
+          const d = files.get(r.id);
+          if (d) URL.revokeObjectURL(d.url);
+          files.delete(r.id);
+        } else {
+          const ids = tree(list, r.id);
+          for (const [k, d] of files) {
+            if (!ids.has(d.folderId)) continue;
+            URL.revokeObjectURL(d.url);
+            files.delete(k);
+          }
+          list = list.filter((f) => !ids.has(f.id));
+        }
+      }
+      write(list);
+    },
+    async emptyTrash() {
+      const items = await this.listTrash();
+      await this.deleteForever(items);
     },
   };
 }
