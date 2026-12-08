@@ -1,0 +1,88 @@
+import type { Folder } from "@/lib/folders";
+import { scanToPdf } from "@/lib/scan";
+import { MAX_UPLOAD_BYTES, formatBytes, isAllowedType } from "@/lib/uploads";
+import type { FolderStore, UploadResult } from "./types";
+
+export class StoreError extends Error {}
+
+/** Sends the browser to sign in again when the session or Google access has ended. */
+function signedOut(): never {
+  // A full page load on purpose: it drops all in-memory state of the signed-out session.
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+  window.location.assign("/signin?error=session");
+  throw new StoreError("Signed out");
+}
+
+async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await fetch(path, {
+    ...init,
+    headers: { "content-type": "application/json", ...init.headers },
+    credentials: "same-origin",
+    cache: "no-store",
+  });
+  if (res.status === 401) signedOut();
+  const body = res.status === 204 ? null : await res.json().catch(() => null);
+  if (!res.ok) throw new StoreError((body as { error?: string } | null)?.error ?? "Something went wrong");
+  return body as T;
+}
+
+/** Folders and files in the signed-in user's Google Drive, through Mappe's server. */
+export function createDriveStore(): FolderStore {
+  return {
+    kind: "google-drive",
+    async list() {
+      return (await api<{ folders: Folder[] }>("/api/folders")).folders;
+    },
+    async upsert(folder) {
+      await api(`/api/folders/${folder.id}`, { method: "PUT", body: JSON.stringify(folder) });
+    },
+    async remove(id) {
+      await api(`/api/folders/${id}`, { method: "DELETE" });
+    },
+    async addFiles(id, files, options = {}): Promise<UploadResult> {
+      let count = 0;
+      let saved = 0;
+      let failed = 0;
+      let before = 0;
+      let after = 0;
+      for (const [i, original] of files.entries()) {
+        options.onProgress?.(i, files.length);
+        try {
+          let file = original;
+          if (options.scan && !options.keepOriginal) {
+            const r = await scanToPdf(original);
+            file = r.file;
+            if (r.converted) {
+              before += r.before;
+              after += r.after;
+            }
+          }
+          const mime = file.type || "application/octet-stream";
+          if (!isAllowedType(mime)) throw new StoreError("Only PDFs and images can be uploaded");
+          if (file.size > MAX_UPLOAD_BYTES) throw new StoreError("Files can be up to 100 MB");
+
+          const { url } = await api<{ url: string }>(`/api/folders/${id}/uploads`, {
+            method: "POST",
+            body: JSON.stringify({ name: file.name, mime, size: file.size }),
+          });
+          // The file goes straight from this browser to Google Drive.
+          const put = await fetch(url, { method: "PUT", headers: { "content-type": mime }, body: file });
+          if (!put.ok) throw new StoreError("Google Drive did not accept the file");
+          const created = (await put.json()) as { id: string };
+          const r = await api<{ files: number }>(`/api/folders/${id}/files`, {
+            method: "POST",
+            body: JSON.stringify({ driveId: created.id }),
+          });
+          count = r.files;
+          saved++;
+        } catch (e) {
+          if (e instanceof StoreError && e.message === "Signed out") throw e;
+          failed++;
+        }
+      }
+      options.onProgress?.(files.length, files.length);
+      const note = before > after ? `scan ${formatBytes(before)} → ${formatBytes(after)}` : undefined;
+      return { files: count, saved, failed, note };
+    },
+  };
+}

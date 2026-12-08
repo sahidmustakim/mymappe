@@ -68,10 +68,10 @@ export function createDemoStore(): FolderStore {
     async addFiles(id, files) {
       const list = read() ?? [];
       const f = list.find((x) => x.id === id);
-      if (!f) return 0;
+      if (!f) return { files: 0, saved: 0, failed: files.length };
       f.files += files.length;
       write(list);
-      return f.files;
+      return { files: f.files, saved: files.length, failed: 0 };
     },
   };
 }

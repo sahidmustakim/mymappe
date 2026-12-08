@@ -11,7 +11,9 @@ import {
   type FolderSort,
 } from "@/lib/folders";
 import { createDemoStore } from "@/lib/storage/demo-store";
+import { createDriveStore } from "@/lib/storage/drive-store";
 import type { FolderStore } from "@/lib/storage/types";
+import { formatBytes } from "@/lib/uploads";
 import { CameraIcon, HomeIcon, LinkIcon, PlusIcon, SearchIcon, SortIcon, UserIcon } from "@/components/icons";
 import FolderIcon from "@/components/folders/FolderIcon";
 import FolderTile from "@/components/folders/FolderTile";
@@ -23,8 +25,18 @@ type Toast = { id: number; msg: string; undo?: () => void };
 
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export default function Dashboard() {
-  const store = useMemo<FolderStore | null>(() => (typeof window === "undefined" ? null : createDemoStore()), []);
+export type DashboardUser = { name: string; email: string; picture: string | null };
+
+const KEEP_KEY = "mappe:keep-original";
+
+export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "drive"; user?: DashboardUser }) {
+  const store = useMemo<FolderStore | null>(
+    () => (typeof window === "undefined" ? null : mode === "drive" ? createDriveStore() : createDemoStore()),
+    [mode],
+  );
+  const [account, setAccount] = useState(false);
+  const [keepOriginal, setKeepOriginal] = useState(false);
+  const [usage, setUsage] = useState<{ used: number; limit: number } | null>(null);
   const [folders, setFolders] = useState<Folder[] | null>(null);
   const [filter, setFilter] = useState<FolderFilter>("all");
   const [sort, setSort] = useState<FolderSort>("az");
@@ -46,13 +58,28 @@ export default function Dashboard() {
   const lastTap = useRef<{ id: string | null; t: number }>({ id: null, t: 0 });
 
   useEffect(() => {
-    store?.list().then((loaded) => {
-      setFolders(loaded);
-      const h = new Date().getHours();
-      setGreeting(h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening");
-    });
+    store
+      ?.list()
+      .then((loaded) => {
+        setFolders(loaded);
+        const h = new Date().getHours();
+        const first = user?.name.split(" ")[0];
+        const g = h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+        setGreeting(first ? `${g}, ${first}` : g);
+        setKeepOriginal(localStorage.getItem(KEEP_KEY) === "1");
+      })
+      .catch(() => {
+        setFolders([]);
+        setToast({ id: Date.now(), msg: "Could not load your folders. Try reloading the page." });
+      });
+    if (mode === "drive") {
+      fetch("/api/drive/quota", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((q: { used: number; limit: number } | null) => q && setUsage(q))
+        .catch(() => {});
+    }
     if ("chrome" in window) document.documentElement.classList.add("lgx");
-  }, [store]);
+  }, [store, mode, user]);
 
   useEffect(() => {
     if (!toast) return;
@@ -61,6 +88,17 @@ export default function Dashboard() {
   }, [toast]);
 
   const say = useCallback((msg: string, undo?: () => void) => setToast({ id: Date.now(), msg, undo }), []);
+
+  /** Saves in the background; if the server refuses, show why and reload the true state. */
+  const persist = useCallback(
+    (work: Promise<unknown> | undefined) => {
+      work?.catch((e: unknown) => {
+        say(e instanceof Error && e.message !== "Signed out" ? e.message : "Could not save. Reloading your folders.");
+        store?.list().then(setFolders).catch(() => {});
+      });
+    },
+    [say, store],
+  );
 
   /* FLIP: record where tiles are, let React re-render, then glide each tile from old to new spot. */
   const capture = useCallback((newId?: string) => {
@@ -117,9 +155,9 @@ export default function Dashboard() {
       const next = { ...f, ...p };
       if (flip) capture();
       setFolders((cur) => cur?.map((x) => (x.id === id ? next : x)) ?? cur);
-      void store?.upsert(next);
+      persist(store?.upsert(next));
     },
-    [byId, capture, store],
+    [byId, capture, persist, store],
   );
 
   const startDraft = () => {
@@ -154,7 +192,7 @@ export default function Dashboard() {
     setFolders((cur) => [...(cur ?? []), f]);
     setDraftColor(null);
     setSelected(f.id);
-    void store?.upsert(f);
+    persist(store?.upsert(f));
     say(`“${name}” created and sorted into place`);
     return true;
   };
@@ -187,7 +225,7 @@ export default function Dashboard() {
     capture();
     setFolders((cur) => cur?.filter((x) => x.id !== id) ?? cur);
     if (selected === id) setSelected(null);
-    void store?.remove(id);
+    persist(store?.remove(id));
     say(`“${f.name}” deleted`, () => {
       capture(f.id);
       setFolders((cur) => {
@@ -195,22 +233,40 @@ export default function Dashboard() {
         next.splice(Math.min(i, next.length), 0, f);
         return next;
       });
-      void store?.upsert(f);
+      persist(store?.upsert(f));
       say("Folder restored");
     });
   };
 
   const addFiles = useCallback(
-    async (id: string, files: File[]) => {
+    async (id: string, files: File[], scan = false) => {
       const f = byId(id);
       if (!f || !files.length || !store) return;
-      const count = await store.addFiles(id, files);
-      setFolders((cur) => cur?.map((x) => (x.id === id ? { ...x, files: count } : x)) ?? cur);
-      const el = grid.current?.querySelector<HTMLElement>(`[data-tile="${CSS.escape(id)}"]`);
-      if (el && !reducedMotion()) el.animate([{ transform: "scale(1)" }, { transform: "scale(1.045)" }, { transform: "scale(1)" }], { duration: 460 });
-      say(files.length === 1 ? `Added ${files[0].name} to ${f.name}` : `Added ${files.length} files to ${f.name}`);
+      const live = store.kind === "google-drive";
+      if (live) say(scan && !keepOriginal ? "Preparing scan…" : files.length === 1 ? `Uploading ${files[0].name}…` : `Uploading ${files.length} files…`);
+      let result;
+      try {
+        result = await store.addFiles(id, files, {
+          scan,
+          keepOriginal,
+          onProgress: (done, total) => live && total > 1 && done < total && say(`Uploading ${done + 1} of ${total} to ${f.name}…`),
+        });
+      } catch {
+        return;
+      }
+      if (result.saved) {
+        setFolders((cur) => cur?.map((x) => (x.id === id ? { ...x, files: result.files } : x)) ?? cur);
+        const el = grid.current?.querySelector<HTMLElement>(`[data-tile="${CSS.escape(id)}"]`);
+        if (el && !reducedMotion()) el.animate([{ transform: "scale(1)" }, { transform: "scale(1.045)" }, { transform: "scale(1)" }], { duration: 460 });
+      }
+      const what = result.saved === 1 ? (files.length === 1 ? files[0].name : "1 file") : `${result.saved} files`;
+      say(
+        !result.saved
+          ? "Upload failed. Only PDFs and images up to 100 MB can be added."
+          : `Added ${what} to ${f.name}${result.note ? ` (${result.note})` : ""}${result.failed ? `, ${result.failed} failed` : ""}`,
+      );
     },
-    [byId, say, store],
+    [byId, keepOriginal, say, store],
   );
 
   const tap = (id: string) => {
@@ -356,10 +412,34 @@ export default function Dashboard() {
         <button className="pill dark" type="button" onClick={() => pickUpload()}>
           Upload
         </button>
-        <div className="av" aria-hidden>
-          <UserIcon width={20} height={20} />
-        </div>
+        <button
+          className="av"
+          type="button"
+          aria-label={user ? `Account: ${user.email}` : "Account"}
+          aria-expanded={account}
+          onClick={() => setAccount((a) => !a)}
+        >
+          {user?.picture ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={user.picture} alt="" referrerPolicy="no-referrer" />
+          ) : (
+            <UserIcon width={20} height={20} />
+          )}
+        </button>
       </header>
+
+      {account && (
+        <AccountPanel
+          mode={mode}
+          user={user}
+          keepOriginal={keepOriginal}
+          onKeepOriginal={(v) => {
+            setKeepOriginal(v);
+            localStorage.setItem(KEEP_KEY, v ? "1" : "0");
+          }}
+          onClose={() => setAccount(false)}
+        />
+      )}
 
       <main className="wrap">
         <section className="hello">
@@ -369,11 +449,21 @@ export default function Dashboard() {
               {filesLabel(totalFiles)} · {list.length} folders · {counts.important} important
             </p>
           </div>
-          <div className="store glass">
-            <b>Demo mode</b>
-            <div className="bar"><i /></div>
-            <span className="mono">Google Drive connects in step 1</span>
-          </div>
+          {mode === "drive" ? (
+            <div className="store glass">
+              <b>Google Drive</b>
+              <div className="bar">
+                <i style={{ width: usage?.limit ? `${Math.max(2, Math.min(100, (usage.used / usage.limit) * 100))}%` : "2%" }} />
+              </div>
+              <span className="mono">{usage ? `${formatBytes(usage.used)} of ${usage.limit ? formatBytes(usage.limit) : "unlimited"} used` : "Connected"}</span>
+            </div>
+          ) : (
+            <div className="store glass">
+              <b>Demo mode</b>
+              <div className="bar"><i /></div>
+              <span className="mono">Saved in this browser only</span>
+            </div>
+          )}
         </section>
 
         <div className="sh">
@@ -484,7 +574,9 @@ export default function Dashboard() {
             )}
           </div>
         </section>
-        <p className="note">Demo mode: folders are saved in this browser until Google Drive is connected. Dropped files are counted, not stored.</p>
+        {mode === "demo" && (
+          <p className="note">Demo mode: folders are saved in this browser only. Dropped files are counted, not stored.</p>
+        )}
       </main>
 
       <nav className="dock glass" aria-label="App">
@@ -500,7 +592,7 @@ export default function Dashboard() {
         <button type="button" aria-label="Scan or upload" onClick={() => pickUpload(true)}>
           <CameraIcon />
         </button>
-        <button type="button" aria-label="Profile" onClick={() => say("Profile arrives in build step 2")}>
+        <button type="button" aria-label="Account" onClick={() => setAccount((a) => !a)}>
           <UserIcon />
         </button>
       </nav>
@@ -523,7 +615,7 @@ export default function Dashboard() {
         capture="environment"
         hidden
         onChange={(e) => {
-          if (selected) void addFiles(selected, Array.from(e.target.files ?? []));
+          if (selected) void addFiles(selected, Array.from(e.target.files ?? []), true);
           e.target.value = "";
         }}
       />
@@ -556,5 +648,69 @@ export default function Dashboard() {
         )}
       </div>
     </>
+  );
+}
+
+function AccountPanel({
+  mode,
+  user,
+  keepOriginal,
+  onKeepOriginal,
+  onClose,
+}: {
+  mode: "demo" | "drive";
+  user?: DashboardUser;
+  keepOriginal: boolean;
+  onKeepOriginal: (v: boolean) => void;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const down = (e: PointerEvent) => {
+      const t = e.target as HTMLElement;
+      if (!ref.current?.contains(t) && !t.closest(".av, .dock")) onClose();
+    };
+    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("pointerdown", down);
+    window.addEventListener("keydown", key);
+    return () => {
+      window.removeEventListener("pointerdown", down);
+      window.removeEventListener("keydown", key);
+    };
+  }, [onClose]);
+
+  return (
+    <div className="acct glass" ref={ref} role="dialog" aria-label="Account">
+      {user ? (
+        <div className="who">
+          <b>{user.name}</b>
+          <span>{user.email}</span>
+        </div>
+      ) : (
+        <div className="who">
+          <b>Demo mode</b>
+          <span>Nothing leaves this browser</span>
+        </div>
+      )}
+      <label className="switch">
+        <span>
+          <b>Keep original camera photos</b>
+          <small>Off: scans become a sharp, small PDF</small>
+        </span>
+        <input type="checkbox" checked={keepOriginal} onChange={(e) => onKeepOriginal(e.target.checked)} />
+        <i aria-hidden />
+      </label>
+      <div className="links">
+        <a href="/privacy">Privacy</a>
+        <a href="/terms">Terms</a>
+      </div>
+      {mode === "drive" ? (
+        <form action="/api/auth/signout" method="post">
+          <button className="pill" type="submit">Sign out</button>
+        </form>
+      ) : (
+        <a className="pill" href="/signin">Sign in with Google</a>
+      )}
+    </div>
   );
 }
