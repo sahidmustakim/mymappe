@@ -6,6 +6,22 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-10
+
+### Added
+- **QR scanner**, from the + menu or the QR button at the top. The camera reads the code on your device, and Mappe says what it is before anything opens:
+  - **Green** for a link of your own Mappe that is live: what it shares, who shared it, when it expires and whether it needs a PIN. Your own links say so, with a way to Shares.
+  - **Red** for a Mappe link that is turned off, expired or paused, and for an address made to look like your Mappe, with the part that differs marked and a warning not to sign in there. Red results have no Open button.
+  - Web links show the site name in large letters and warn when the address is not secure. Bank transfer codes (GiroCode) show the payee and IBAN, checked with its check digits; Mappe only copies them and never pays. Wi-Fi codes keep the password hidden until you tap Show. Text can be copied.
+  - On a computer, or when the camera is blocked, read a code from a photo or screenshot. A torch button appears on phones that have one.
+
+### Fixed
+- A profile test used the UTC date and failed between midnight and 1 am in Germany.
+- The full text in a file's Details now uses the app's mono font.
+
+### Security
+- `GET /api/shares/check` tells the scanner only what a link's own public page shows before its PIN. Whether downloads are on stays hidden while a PIN guards the link. Turned off, deleted and unknown links all answer the same "off". Checking never counts as a view.
+
 ## [0.7.0] - 2026-12-09
 
 ### Added

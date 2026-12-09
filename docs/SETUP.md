@@ -26,6 +26,7 @@ Every copy is separate: your copy, your Google Drive, your database, your keys. 
 | F-11 | Deleted files and folders go to the Trash for 30 days. They can be restored or deleted for good, which frees the space in Google Drive. |
 | F-13 | A profile keeps phone numbers from any country, IDs, insurance, bank, education and work, each with an optional scan in Drive. Documents with an expiry date are shown on Home from 90 days before they expire. The public profile card shows only what its switches allow. |
 | F-14 | Photos and camera scans are read on the device. Passport, ID and residence permit numbers, tax IDs, health insurance numbers and IBANs are checked with their check digits and offered for the Profile; nothing is saved there until the owner taps Add. Each file has Details and its text can be searched or forgotten. |
+| F-15 | A QR scanner reads codes with the camera or from a picture. Links of this Mappe are checked first: green when live, red when turned off, expired or paused, and red for addresses that only look like it. Web links, bank transfer codes and Wi-Fi codes are shown before anything is opened or copied. |
 | F-12 | Any file, folder or the profile card can be shared as a link, a QR code and a downloadable card. Links can expire, need a 6 digit PIN, be frozen with a message and unfrozen, or be turned off for good. |
 
 ### 1.2 Quality and security requirements
@@ -41,6 +42,7 @@ Every copy is separate: your copy, your Google Drive, your database, your keys. 
 | S-7 | Files are streamed through Mappe's server after a session check. The browser never gets Drive file ids or links, and only safe types are shown inline (PDF, common images, video, audio; text as plain text); anything else is downloaded. Only Mappe itself may frame a file. |
 | S-9 | Profile items are encrypted with AES-256-GCM. Hidden numbers reach the browser only when the owner asks for them, and contact details on a profile card are never part of the page. |
 | S-10 | Smart scan never sends a photo anywhere to be read. The text it reads is encrypted per file and searchable only by the owner. Only the reader's worker file may use `unsafe-eval`. |
+| S-11 | The QR scanner never opens a code by itself. The share check tells it only what a link's public page shows before the PIN. |
 | S-8 | Share links show visitors only what was shared and only the public name the owner chose. Every request checks expiry, freeze, PIN and that the item is not in the Trash. PINs are hashed (PBKDF2) and lock after five wrong tries. |
 | P-1 | Files go straight from the browser to Google Drive, so large files never pass through the server. |
 
@@ -213,6 +215,7 @@ Keep a private backup of `ENCRYPTION_KEY`, for example in a password manager. If
 - [ ] On a phone, the camera button saves a scan as a small PDF.
 - [ ] Deleting a file puts it in the Trash; Delete for good there removes it from Drive (check the Drive trash too).
 - [ ] The storage bar shows your Drive usage.
+- [ ] Scanning the QR code of one of your share cards shows it in green; after Turn off it shows in red.
 - [ ] Adding a photo of a passport or ID opens Smart scan, and Add puts the details in Profile. The first read downloads about 40 MB of reader files from your own site; later reads are quick.
 
 ---

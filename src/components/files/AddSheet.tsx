@@ -1,10 +1,10 @@
 "use client";
 
 import { useState, type ComponentType, type SVGProps } from "react";
-import { FilesIcon, FolderPlusIcon, FolderUpIcon, PhotoIcon, ScanIcon } from "@/components/icons";
+import { FilesIcon, FolderPlusIcon, FolderUpIcon, PhotoIcon, QrIcon, ScanIcon } from "@/components/icons";
 import Sheet from "./Sheet";
 
-export type AddKind = "files" | "photos" | "scan" | "folder" | "new-folder";
+export type AddKind = "files" | "photos" | "scan" | "folder" | "new-folder" | "qr";
 
 const OPTIONS: { kind: AddKind; label: string; hint: string; Icon: ComponentType<SVGProps<SVGSVGElement>> }[] = [
   { kind: "files", label: "Files", hint: "Any kind of file", Icon: FilesIcon },
@@ -42,6 +42,15 @@ export default function AddSheet({ target, onPick, onClose }: { target: string |
         <span>
           <b>New folder</b>
           <small>{target ? `Inside ${target}` : "On your home screen"}</small>
+        </span>
+      </button>
+      <button type="button" className="addrow" onClick={() => onPick("qr")}>
+        <span className="ai qr">
+          <QrIcon />
+        </span>
+        <span>
+          <b>Scan a QR code</b>
+          <small>Mappe links are checked before they open</small>
         </span>
       </button>
     </Sheet>

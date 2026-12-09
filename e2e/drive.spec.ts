@@ -200,6 +200,35 @@ test("smart scan notes: sealed per file, searchable only by you, forgotten on re
   expect(((await (await api.get(`/api/search?q=${word}`)).json()) as { files: unknown[] }).files).toEqual([]);
 });
 
+test("qr scanner check: live links say only what their page shows, turned off ones say nothing", async ({ baseURL }) => {
+  const r = await api.post("/api/shares", {
+    data: { kind: "folder", targetId: folderId, title: "E2E scan", note: null, color: "#3d7bfa", ownerName: "Tester", allowDownload: true, pin: "246810", expiresIn: "1h" },
+  });
+  expect(r.status()).toBe(200);
+  const share = (await r.json()).share as { id: string; slug: string };
+  shareIds.push(share.id);
+  type Check = { state: string; own?: boolean; title?: string; hasPin?: boolean; allowDownload?: boolean | null };
+  const check = async (ctx: APIRequestContext, slug: string) => {
+    const res = await ctx.get(`/api/shares/check?slug=${slug}`);
+    expect(res.status()).toBe(200);
+    expect(res.headers()["cache-control"]).toContain("no-store");
+    return ((await res.json()) as { check: Check }).check;
+  };
+
+  // The owner sees it is theirs.
+  expect(await check(api, share.slug)).toMatchObject({ state: "active", own: true, title: "E2E scan", hasPin: true, allowDownload: true });
+  // A stranger learns what the PIN page shows, not whether downloads are on.
+  const stranger = await pwRequest.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+  expect(await check(stranger, share.slug)).toMatchObject({ state: "active", own: false, hasPin: true, allowDownload: null });
+  expect(await check(stranger, "NoSuchSlug1234567890")).toEqual({ state: "off" });
+  expect(await check(stranger, "bad slug!")).toEqual({ state: "off" });
+
+  // Turned off: nothing about it is told.
+  expect((await api.delete(`/api/shares/${share.id}`)).status()).toBeLessThan(300);
+  expect(await check(stranger, share.slug)).toEqual({ state: "off" });
+  await stranger.dispose();
+});
+
 test("trash, restore and delete for good", async ({ page }) => {
   await page.goto(`/app?f=${folderId}`);
   await select(page, ["notes.txt", "photo.png"]);

@@ -66,6 +66,44 @@ export type SharePatch = Partial<{
   freezeMessage: string | null;
 }>;
 
+/**
+ * What the QR scanner learns about a scanned share link: only what its public page shows
+ * before the PIN. "off" covers turned off, deleted and unknown links alike.
+ */
+export type ShareCheck =
+  | { state: "off" }
+  | {
+      state: "active" | "frozen" | "expired";
+      kind: ShareKind;
+      title: string;
+      ownerName: string | null;
+      color: string;
+      hasPin: boolean;
+      expiresAt: number | null;
+      /** Null while a PIN guards the link. */
+      allowDownload: boolean | null;
+      freezeMessage: string | null;
+      /** The link is one of yours. */
+      own: boolean;
+    };
+
+/** Builds the check from a share, keeping to what a visitor may see. */
+export function toShareCheck(s: Share, state: ShareState | "missing", own: boolean): ShareCheck {
+  if (state === "revoked" || state === "missing") return { state: "off" };
+  return {
+    state,
+    kind: s.kind,
+    title: s.title,
+    ownerName: s.ownerName,
+    color: s.color,
+    hasPin: s.hasPin,
+    expiresAt: s.expiresAt,
+    allowDownload: s.hasPin && !own ? null : s.allowDownload,
+    freezeMessage: state === "frozen" ? s.freezeMessage || DEFAULT_FREEZE_MESSAGE : null,
+    own,
+  };
+}
+
 export const DEFAULT_FREEZE_MESSAGE = "This link is paused right now. Try again in a few hours.";
 export const MAX_FREEZE = 280;
 export const MAX_NOTE = 280;

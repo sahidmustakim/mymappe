@@ -8,7 +8,12 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByText("0 of 6 filled")).toBeVisible();
 });
 
-const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+// A local calendar date, as the date field and the app count days (UTC would be a day off around midnight).
+const inDays = (n: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
 
 async function openSection(page: Page, name: string) {
   await page.locator(".pf-tile", { hasText: name }).click();

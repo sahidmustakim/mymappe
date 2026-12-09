@@ -1,7 +1,7 @@
 import type { FileItem, Folder, FolderContents, TrashItem } from "@/lib/folders";
 import { scanToPdf } from "@/lib/scan";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, formatBytes, mimeOf } from "@/lib/uploads";
-import type { Profile, Share } from "@/lib/shares";
+import type { Profile, Share, ShareCheck } from "@/lib/shares";
 import type { ProfileItem } from "@/lib/profile";
 import type { FileNote, FoundFile } from "@/lib/smart/notes";
 import type { FolderStore, UploadResult } from "./types";
@@ -129,6 +129,9 @@ export function createDriveStore(): FolderStore {
     },
     async listShares() {
       return (await api<{ shares: Share[] }>("/api/shares")).shares;
+    },
+    async checkShare(slug) {
+      return (await api<{ check: ShareCheck }>(`/api/shares/check?slug=${encodeURIComponent(slug)}`)).check;
     },
     async createShare(input) {
       return (await api<{ share: Share }>("/api/shares", { method: "POST", body: JSON.stringify(input) })).share;

@@ -1,6 +1,6 @@
 import { MAX_NAME, STARTER_FOLDERS, safeColor, type FileItem, type Folder, type TrashItem } from "@/lib/folders";
 import { mimeOf } from "@/lib/uploads";
-import { DEFAULT_SHOW, EMPTY_PROFILE, expiresFrom, type Profile, type Share } from "@/lib/shares";
+import { DEFAULT_SHOW, EMPTY_PROFILE, expiresFrom, shareState, toShareCheck, type Profile, type Share } from "@/lib/shares";
 import { MAX_ITEMS, maskSecret, type ProfileItem } from "@/lib/profile";
 import { snippet, type FileNote } from "@/lib/smart/notes";
 import type { FolderStore } from "./types";
@@ -236,6 +236,13 @@ export function createDemoStore(): FolderStore {
     },
     async listShares() {
       return demoShares().map(publicPart);
+    },
+    async checkShare(slug) {
+      // Demo links live in this browser only, so every one found here is yours.
+      const s = demoShares().find((x) => x.slug === slug);
+      if (!s) return { state: "off" };
+      const share = publicPart(s);
+      return toShareCheck(share, shareState(share), true);
     },
     async createShare(input) {
       const all = demoShares();
