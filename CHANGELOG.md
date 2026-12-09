@@ -6,6 +6,22 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-09
+
+### Added
+- **Smart scan.** When you add a photo or a camera scan, Mappe reads it on your device and offers what it finds for your Profile:
+  - Passports, ID cards and residence permits from the machine-readable lines, German tax IDs, health insurance numbers and IBANs.
+  - Every number is checked with its check digits. A letter misread as a digit (O and 0, I and 1, B and 8) is fixed only when exactly one reading passes the check. When two could, you pick.
+  - Nothing goes into your Profile until you look it over and tap Add. Untick what you do not want, or edit it first. The scan is attached to the new card, and you can ask to be reminded before it expires.
+  - Smart scan can be turned off in Account.
+- **Details** on every file in the viewer: what went into your Profile from it, the other details found (name, date and place of birth, issuing authority) with Copy buttons, and the full text with Find. "Forget the text" removes the text and keeps the file. Photos that were never read have a "Read this photo" button.
+- **Search finds files**, by name or by a word inside them, and opens the file where it is.
+
+### Security
+- The reader (PaddleOCR.js with PP-OCRv6 tiny models) runs entirely in the browser and is served by your own deployment. The photo is never sent anywhere to be read.
+- The text read from a file is sealed with AES-256-GCM per file. Search opens it on the server for the signed-in owner only. In demo mode it is kept in memory only.
+- The reader's Web Worker gets its own policy with `'unsafe-eval'` (its OpenCV and ONNX Runtime glue code needs it). The app's pages keep the strict policy, which now adds only `'wasm-unsafe-eval'` and `worker-src 'self' blob:`.
+
 ## [0.6.0] - 2026-12-09
 
 ### Added

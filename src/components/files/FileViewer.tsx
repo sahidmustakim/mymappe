@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import type { FileItem } from "@/lib/folders";
 import type { FolderStore } from "@/lib/storage/types";
 import { fileKind, formatBytes } from "@/lib/uploads";
-import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, DownloadIcon, ExternalIcon, MoreIcon } from "@/components/icons";
+import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, DetailsIcon, DownloadIcon, ExternalIcon, MoreIcon } from "@/components/icons";
+import FileDetails from "@/components/smart/FileDetails";
+import type { SectionKey } from "@/lib/profile";
 import { FileGlyph, fileDate } from "./FileCard";
 
 type Props = {
@@ -14,13 +16,16 @@ type Props = {
   onIndex: (i: number) => void;
   onClose: () => void;
   onMenu: (file: FileItem, x: number, y: number) => void;
+  onProfile: (section: SectionKey) => void;
+  onRead: (file: FileItem) => void;
+  say: (msg: string) => void;
 };
 
 /** Phones and tablets cannot show a PDF inside a page reliably, so there the viewer hands it to the system viewer. */
 const useTouch = () => useState(() => window.matchMedia("(pointer: coarse)").matches)[0];
 
 /** Full-screen glass viewer. Arrow keys or a swipe move between files, Escape closes. */
-export default function FileViewer({ store, files, index, onIndex, onClose, onMenu }: Props) {
+export default function FileViewer({ store, files, index, onIndex, onClose, onMenu, onProfile, onRead, say }: Props) {
   const f = files[index];
   const touch = useTouch();
   const swipe = useRef<{ x: number; y: number } | null>(null);
@@ -28,6 +33,7 @@ export default function FileViewer({ store, files, index, onIndex, onClose, onMe
   // Per-file flags: they reset by themselves when the file changes.
   const [brokenThumb, setBrokenThumb] = useState<string | null>(null);
   const [loadedId, setLoadedId] = useState<string | null>(null);
+  const [details, setDetails] = useState(false);
   const many = files.length > 1;
   const go = (d: number) => many && onIndex((index + d + files.length) % files.length);
 
@@ -79,6 +85,9 @@ export default function FileViewer({ store, files, index, onIndex, onClose, onMe
         <a className="vb" href={store.fileUrl(f, true)} download={f.name} aria-label="Download">
           <DownloadIcon />
         </a>
+        <button type="button" className="vb" aria-label="Details" aria-pressed={details} onClick={() => setDetails((d) => !d)}>
+          <DetailsIcon />
+        </button>
         {drive && (
           <a className="vb hide-s" href={drive} target="_blank" rel="noopener noreferrer" aria-label="Open in Google Drive">
             <ExternalIcon />
@@ -169,6 +178,7 @@ export default function FileViewer({ store, files, index, onIndex, onClose, onMe
             </button>
           </>
         )}
+        {details && <FileDetails store={store} file={f} onClose={() => setDetails(false)} onProfile={onProfile} onRead={onRead} say={say} />}
       </div>
     </div>
   );

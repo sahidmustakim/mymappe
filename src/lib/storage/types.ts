@@ -1,6 +1,7 @@
 import type { FileItem, Folder, FolderContents, TrashItem } from "@/lib/folders";
 import type { Profile, Share, ShareInput, SharePatch } from "@/lib/shares";
 import type { ProfileItem, ProfileItemInput } from "@/lib/profile";
+import type { FileNote, FoundFile } from "@/lib/smart/notes";
 
 export type TrashRef = Pick<TrashItem, "kind" | "id">;
 
@@ -58,4 +59,11 @@ export interface FolderStore {
   deleteProfileItem(id: string): Promise<void>;
   /** The full hidden number, fetched only when you tap the eye. */
   revealProfileItem(id: string): Promise<string>;
+  /** Smart scan: the text read from a file and its other details. Null when it was never read. */
+  getFileNote(fileId: string): Promise<FileNote | null>;
+  saveFileNote(fileId: string, note: Omit<FileNote, "updatedAt">): Promise<FileNote>;
+  /** Forgets the text; the file stays. */
+  deleteFileNote(fileId: string): Promise<void>;
+  /** Files whose name or read text contains q. */
+  searchFiles(q: string): Promise<FoundFile[]>;
 }

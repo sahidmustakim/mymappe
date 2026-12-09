@@ -1,9 +1,11 @@
 {
   "name": "mymappe",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "scripts": {
+    "predev": "node scripts/ocr-assets.mjs",
     "dev": "next dev",
+    "prebuild": "node scripts/ocr-assets.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -14,6 +16,7 @@
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
+    "@paddleocr/paddleocr-js": "0.4.2",
     "next": "16.5.1",
     "qrcode": "^1.5.4",
     "react": "19.3.1",
@@ -31,5 +34,8 @@
     "eslint-config-next": "16.5.1",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
+  },
+  "overrides": {
+    "onnxruntime-web": "1.24.3"
   }
 }

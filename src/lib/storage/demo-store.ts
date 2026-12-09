@@ -2,6 +2,7 @@ import { MAX_NAME, STARTER_FOLDERS, safeColor, type FileItem, type Folder, type 
 import { mimeOf } from "@/lib/uploads";
 import { DEFAULT_SHOW, EMPTY_PROFILE, expiresFrom, type Profile, type Share } from "@/lib/shares";
 import { MAX_ITEMS, maskSecret, type ProfileItem } from "@/lib/profile";
+import { snippet, type FileNote } from "@/lib/smart/notes";
 import type { FolderStore } from "./types";
 
 const KEY = "mymappe:demo:folders:v1";
@@ -215,12 +216,14 @@ export function createDemoStore(): FolderStore {
           const d = files.get(r.id);
           if (d) URL.revokeObjectURL(d.url);
           files.delete(r.id);
+          demoNotes.delete(r.id);
         } else {
           const ids = tree(list, r.id);
           for (const [k, d] of files) {
             if (!ids.has(d.folderId)) continue;
             URL.revokeObjectURL(d.url);
             files.delete(k);
+            demoNotes.delete(k);
           }
           list = list.filter((f) => !ids.has(f.id));
         }
@@ -321,6 +324,32 @@ export function createDemoStore(): FolderStore {
       demoSecrets.delete(id);
       localStorage.setItem(ITEMS_KEY, JSON.stringify(demoItems().filter((x) => x.id !== id)));
     },
+    async getFileNote(fileId) {
+      return demoNotes.get(fileId) ?? null;
+    },
+    async saveFileNote(fileId, note) {
+      if (!files.has(fileId)) throw new Error("Not found");
+      const saved = { ...note, updatedAt: Date.now() };
+      demoNotes.set(fileId, saved);
+      return saved;
+    },
+    async deleteFileNote(fileId) {
+      demoNotes.delete(fileId);
+    },
+    async searchFiles(q) {
+      const list = all();
+      const needle = q.toLowerCase();
+      return [...files.values()]
+        .filter((d) => !d.deletedAt && !gone(list, d.folderId))
+        .flatMap((d) => {
+          const n = demoNotes.get(d.item.id);
+          const hay = n ? [n.title ?? "", n.text, ...n.rest.map((x) => `${x.label} ${x.value}`)].join("\n") : "";
+          const inName = d.item.name.toLowerCase().includes(needle);
+          if (!inName && !hay.toLowerCase().includes(needle)) return [];
+          return [{ ...d.item, folderId: d.folderId, folder: byId(list, d.folderId)?.name ?? "", snippet: inName ? null : snippet(hay, q) }];
+        })
+        .slice(0, 30);
+    },
     async revealProfileItem(id) {
       const i = demoItems().find((x) => x.id === id);
       if (!i) throw new Error("Not found");
@@ -342,6 +371,8 @@ type DemoItem = Omit<ProfileItem, "secret" | "hasSecret" | "file"> & { fileId: s
  * so they are gone after a reload. A real copy encrypts them on the server.
  */
 const demoSecrets = new Map<string, string>();
+/** Text read from demo files: in memory only, like the files themselves. */
+const demoNotes = new Map<string, FileNote>();
 export function demoItems(): DemoItem[] {
   try {
     const v = JSON.parse(localStorage.getItem(ITEMS_KEY) ?? "[]");

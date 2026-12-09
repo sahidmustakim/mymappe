@@ -22,7 +22,7 @@ export default defineConfig({
   projects: [
     {
       name: "demo",
-      testMatch: /(demo|share|profile)\.spec\.ts/,
+      testMatch: /(demo|share|profile|smart)\.spec\.ts/,
       use: { ...devices["Desktop Chrome"], baseURL: `http://localhost:${DEMO_PORT}`, reducedMotion: "reduce" },
     },
     {
@@ -49,7 +49,7 @@ export default defineConfig({
   webServer: process.env.PW_NO_SERVER
     ? undefined
     : {
-        command: `npx next build && npx next start -p ${DEMO_PORT}`,
+        command: `node scripts/ocr-assets.mjs && npx next build && npx next start -p ${DEMO_PORT}`,
         url: `http://localhost:${DEMO_PORT}/app`,
         reuseExistingServer: !process.env.CI,
         timeout: 240_000,

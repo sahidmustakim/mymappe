@@ -43,7 +43,7 @@ const toFolder = (r: Row): Folder => ({
   parentId: r.parent_id,
 });
 
-const toFile = (r: FileRow): FileItem => ({
+export const toFile = (r: FileRow): FileItem => ({
   id: r.id,
   name: r.name,
   mime: r.mime ?? "application/octet-stream",

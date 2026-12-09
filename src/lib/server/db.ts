@@ -88,6 +88,14 @@ const SCHEMA = [
      updated_at timestamptz not null default now()
    )`,
   `create index if not exists profile_items_user_idx on profile_items (user_id)`,
+  // v0.7: Smart scan. The text read from a file and its other details, sealed as one value.
+  `create table if not exists file_notes (
+     file_id uuid primary key references files(id) on delete cascade,
+     user_id uuid not null references users(id) on delete cascade,
+     data text not null,
+     updated_at timestamptz not null default now()
+   )`,
+  `create index if not exists file_notes_user_idx on file_notes (user_id)`,
 ];
 
 let client: NeonQueryFunction<false, false> | null = null;

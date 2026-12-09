@@ -6,7 +6,10 @@ const isDev = process.env.NODE_ENV !== "production";
 // once authenticated pages render dynamically (see SECURITY.md).
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  // 'wasm-unsafe-eval' lets Smart scan run its OCR models (WebAssembly), served from this site.
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${isDev ? " 'unsafe-eval'" : ""}`,
+  // Smart scan reads photos in a Web Worker.
+  "worker-src 'self' blob:",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://*.googleusercontent.com",
   "font-src 'self'",
@@ -47,7 +50,17 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       // Every page and API answer, except file content, which the app shows in its own viewer.
-      { source: "/((?!api/files/[^/]+/content$|s/[^/]+/f/[^/]+$).*)", headers: securityHeaders },
+      { source: "/((?!api/files/[^/]+/content$|s/[^/]+/f/[^/]+$|ocr/worker\\.js$).*)", headers: securityHeaders },
+      {
+        // Smart scan's reader (PaddleOCR.js) runs in a Web Worker and builds some functions at runtime
+        // (OpenCV and ONNX Runtime glue code). A worker has no page, cookies or DOM, and gets its policy
+        // from this header alone, so 'unsafe-eval' is allowed for this one file and never for the app's pages.
+        source: "/ocr/worker.js",
+        headers: [
+          { key: "Content-Security-Policy", value: "default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-src 'self'" },
+          ...securityHeaders.filter((h) => h.key !== "Content-Security-Policy"),
+        ],
+      },
       // Shared links are private by nature: never indexed by search engines.
       { source: "/s/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
       {

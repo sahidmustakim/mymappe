@@ -167,6 +167,38 @@ test("profile: encrypted items, reveal only for you, contact buttons never print
   }
 });
 
+test("smart scan notes: sealed per file, searchable only by you, forgotten on request", async ({ baseURL }) => {
+  const file = (await fileIds())[0];
+  const word = `zebra${Date.now().toString(36)}`;
+  const note = { title: "Passport", text: `PASSPORT\nPlace of birth ${word}`, rest: [{ label: "Place of birth", value: word }] };
+
+  expect((await api.get(`/api/files/${file.id}/note`)).status()).toBe(200);
+  expect((await api.put(`/api/files/${file.id}/note`, { data: {} })).status()).toBe(400);
+  expect((await api.put(`/api/files/00000000-0000-4000-8000-000000000000/note`, { data: note })).status()).toBe(404);
+  const put = await api.put(`/api/files/${file.id}/note`, { data: note });
+  expect(put.status()).toBe(200);
+  expect(put.headers()["cache-control"]).toContain("no-store");
+  const got = (await (await api.get(`/api/files/${file.id}/note`)).json()) as { note: { text: string } | null };
+  expect(got.note?.text).toContain(word);
+
+  // Found by a word inside the file, with its folder.
+  const found = (await (await api.get(`/api/search?q=${word}`)).json()) as { files: { id: string; folder: string; snippet: string }[] };
+  expect(found.files.map((f) => f.id)).toEqual([file.id]);
+  expect(found.files[0].folder).toBe(folderName);
+  expect(found.files[0].snippet).toContain(word);
+  expect(((await (await api.get("/api/search?q=a")).json()) as { files: unknown[] }).files).toEqual([]);
+
+  // Nobody else can read or search it.
+  const stranger = await pwRequest.newContext({ baseURL, extraHTTPHeaders: { origin: baseURL! } });
+  expect((await stranger.get(`/api/files/${file.id}/note`)).status()).toBe(401);
+  expect((await stranger.get(`/api/search?q=${word}`)).status()).toBe(401);
+  await stranger.dispose();
+
+  expect((await api.delete(`/api/files/${file.id}/note`)).status()).toBe(204);
+  expect(((await (await api.get(`/api/files/${file.id}/note`)).json()) as { note: unknown }).note).toBeNull();
+  expect(((await (await api.get(`/api/search?q=${word}`)).json()) as { files: unknown[] }).files).toEqual([]);
+});
+
 test("trash, restore and delete for good", async ({ page }) => {
   await page.goto(`/app?f=${folderId}`);
   await select(page, ["notes.txt", "photo.png"]);
