@@ -3,7 +3,9 @@
 import { useState, useSyncExternalStore } from "react";
 import { demoProfile, demoShares, saveDemoShares } from "@/lib/storage/demo-store";
 import { shareState } from "@/lib/shares";
-import { PinGate, ProfileShare, PublicShell, Unavailable } from "./PublicViews";
+import Countdown from "./Countdown";
+import PinPad from "./PinPad";
+import { ProfileShare, PublicShell, Unavailable, plainTitle } from "./PublicViews";
 
 const subscribe = (fn: () => void) => {
   window.addEventListener("storage", fn);
@@ -17,7 +19,6 @@ const subscribe = (fn: () => void) => {
 export default function DemoShare({ slug }: { slug: string }) {
   const raw = useSyncExternalStore(subscribe, () => localStorage.getItem("mappe:demo-shares"), () => undefined);
   const [unlocked, setUnlocked] = useState(false);
-  const [wrong, setWrong] = useState(false);
   const [counted, setCounted] = useState(false);
 
   if (raw === undefined) return <main className="pub"><p className="mono pwait">Opening…</p></main>;
@@ -38,16 +39,11 @@ export default function DemoShare({ slug }: { slug: string }) {
   if (share.pin && !unlocked)
     return (
       <PublicShell color={share.color}>
-        <PinGate
-          title={share.title}
+        <PinPad
+          title={share.kind === "file" ? plainTitle(share.title) : share.title}
           owner={share.ownerName}
-          error={wrong ? "wrong" : undefined}
-          onSubmit={(e) => {
-            e.preventDefault();
-            const pin = new FormData(e.currentTarget).get("pin");
-            if (pin === share.pin) setUnlocked(true);
-            else setWrong(true);
-          }}
+          check={async (pin) => (pin === share.pin ? "ok" : "wrong")}
+          onOpen={() => setUnlocked(true)}
         />
       </PublicShell>
     );
@@ -73,11 +69,17 @@ export default function DemoShare({ slug }: { slug: string }) {
     <PublicShell color={share.color}>
       <section className="pcard glass wide">
         <header className="phead">
-          <div>
-            <h1>{share.title}</h1>
+          <div className="pht">
+            <h1>{share.kind === "file" ? plainTitle(share.title) : share.title}</h1>
             <p className="mono">{share.kind === "folder" ? "Shared folder" : "Shared file"}</p>
+            {share.ownerName && <span className="pown">Shared by {share.ownerName}</span>}
           </div>
-          {share.ownerName && <span className="pown">Shared by {share.ownerName}</span>}
+          <span className={`ptimer${share.expiresAt ? "" : " none"}`}>
+            <span>
+              <small>{share.expiresAt ? "Link expires in" : "Link"}</small>
+              <Countdown expiresAt={share.expiresAt} reloadOnEnd />
+            </span>
+          </span>
         </header>
         {share.note && <p className="pnote">{share.note}</p>}
         <p className="pempty">This is a demo link. In your own copy of Mappe, the {share.kind} opens right here.</p>

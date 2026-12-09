@@ -1,6 +1,7 @@
-import type { CSSProperties, FormEventHandler, ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import type { FileItem } from "@/lib/folders";
-import { DEFAULT_FREEZE_MESSAGE, expiryLabel, type Profile, type Share } from "@/lib/shares";
+import { DEFAULT_FREEZE_MESSAGE, type Profile, type Share } from "@/lib/shares";
+import Countdown from "./Countdown";
 import { fileDate, fileKind, formatBytes } from "@/lib/uploads";
 import FolderIcon from "@/components/folders/FolderIcon";
 import { FileGlyph } from "@/components/files/FileCard";
@@ -31,16 +32,18 @@ const PauseIcon = () => (
     <rect x="13.5" y="5" width="4" height="14" rx="1.6" />
   </svg>
 );
+/** "PNG image", "PDF document", "ZIP file". */
+function kindLabel(f: FileItem) {
+  const ext = f.name.match(/\.([A-Za-z0-9]{1,6})$/)?.[1]?.toUpperCase();
+  const k = fileKind(f.mime);
+  const word = k === "image" ? "image" : k === "pdf" ? "document" : k === "video" ? "video" : k === "audio" ? "audio" : k === "text" ? "text" : "file";
+  return ext ? `${ext} ${word}` : word[0].toUpperCase() + word.slice(1);
+}
+
 const ClockIcon = () => (
   <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
     <circle cx="12" cy="12" r="8.5" />
     <path d="M12 7.5V12l3 2" />
-  </svg>
-);
-const LockIcon = () => (
-  <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-    <rect x="5" y="10.5" width="14" height="10" rx="2.5" />
-    <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" />
   </svg>
 );
 const GoneIcon = () => (
@@ -73,52 +76,25 @@ export function Unavailable({ kind, share }: { kind: "frozen" | "expired" | "mis
   );
 }
 
-export function PinGate({
-  title,
-  owner,
-  error,
-  action,
-  onSubmit,
-}: {
-  title: string;
-  owner: string | null;
-  error?: "wrong" | "locked";
-  action?: string;
-  onSubmit?: FormEventHandler<HTMLFormElement>;
-}) {
-  return (
-    <section className="pcard glass state pin">
-      <span className="picon">
-        <LockIcon />
-      </span>
-      <h1>{title}</h1>
-      <p className="pmsg">{owner ? `${owner} protected this with a PIN.` : "This link is protected with a PIN."}</p>
-      <form className="pinform" method="post" action={action} onSubmit={onSubmit}>
-        <label className="sr" htmlFor="pin">
-          PIN
-        </label>
-        <input id="pin" name="pin" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{4,6}" maxLength={6} required placeholder="PIN" autoFocus />
-        <button className="pill dark" type="submit">
-          Open
-        </button>
-      </form>
-      {error && (
-        <p className="perr" role="alert">
-          {error === "locked" ? "Too many wrong tries. Try again in 15 minutes." : "That PIN is not right. Try again."}
-        </p>
-      )}
-    </section>
-  );
-}
+
+/** A title without its file extension: "Passport" rather than "Passport.pdf". */
+export const plainTitle = (t: string) => t.replace(/\.[A-Za-z0-9]{1,6}$/, "") || t;
 
 function Head({ share, sub }: { share: Share; sub: string }) {
   return (
     <header className="phead">
-      <div>
-        <h1>{share.title}</h1>
+      <div className="pht">
+        <h1>{plainTitle(share.title)}</h1>
         <p className="mono">{sub}</p>
+        {share.ownerName && <span className="pown">Shared by {share.ownerName}</span>}
       </div>
-      {share.ownerName && <span className="pown">Shared by {share.ownerName}</span>}
+      <span className={`ptimer${share.expiresAt ? "" : " none"}`}>
+        <ClockIcon />
+        <span>
+          <small>{share.expiresAt ? "Link expires in" : "Link"}</small>
+          <Countdown expiresAt={share.expiresAt} reloadOnEnd />
+        </span>
+      </span>
     </header>
   );
 }
@@ -130,7 +106,7 @@ export function FileShare({ share, file, src, download }: { share: Share; file: 
   const kind = fileKind(file.mime);
   return (
     <section className="pcard glass wide">
-      <Head share={share} sub={`${file.name} · ${formatBytes(file.size)} · ${expiryLabel(share.expiresAt)}`} />
+      <Head share={share} sub={`${kindLabel(file)} · ${formatBytes(file.size)}`} />
       <Note share={share} />
       <div className="pstage">
         {kind === "image" ? (
@@ -173,7 +149,7 @@ export function FolderShare({ share, data, base, rootName }: { share: Share; dat
   const empty = !data.folders.length && !data.files.length;
   return (
     <section className="pcard glass wide">
-      <Head share={share} sub={`${data.files.length} ${data.files.length === 1 ? "file" : "files"} · ${expiryLabel(share.expiresAt)}`} />
+      <Head share={share} sub={`Folder · ${data.files.length} ${data.files.length === 1 ? "file" : "files"}`} />
       {!data.isRoot && (
         <nav className="pcrumb" aria-label="Path">
           <a href={data.folder.parentId && data.folder.parentId !== share.targetId ? `${base}?d=${data.folder.parentId}` : base}>← {rootName}</a>

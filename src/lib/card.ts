@@ -115,7 +115,7 @@ export async function cardPng(share: Share, url: string): Promise<Blob> {
 
   // Title, owner and expiry.
   ctx.fillStyle = "#fff";
-  const t = fitTitle(ctx, share.title, font, 560);
+  const t = fitTitle(ctx, share.kind === "file" ? share.title.replace(/\.[A-Za-z0-9]{1,6}$/, "") || share.title : share.title, font, 560);
   ctx.font = `700 ${t.size}px ${font}`;
   t.lines.forEach((line, i) => ctx.fillText(line, 64, 400 - (t.lines.length - 1 - i) * Math.round(t.size * 1.12)));
   ctx.font = `500 30px ${font}`;

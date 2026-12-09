@@ -48,7 +48,7 @@ export type ShareInput = {
   color: string;
   ownerName: string | null;
   allowDownload: boolean;
-  /** 4 to 6 digits, or null for no PIN. */
+  /** Exactly 6 digits, or null for no PIN. */
   pin: string | null;
   expiresIn: ExpiryKey;
 };
@@ -98,7 +98,10 @@ const clean = (v: unknown, max: number) =>
   typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max) : "";
 
 export const isHex = (v: unknown): v is string => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
-export const isPin = (v: unknown): v is string => typeof v === "string" && /^\d{4,6}$/.test(v);
+/** A new PIN: exactly 6 digits. */
+export const isPin = (v: unknown): v is string => typeof v === "string" && /^\d{6}$/.test(v);
+/** What a visitor may type: 4 to 6 digits, so PINs set before 6 became the rule still open. */
+export const isPinAttempt = (v: unknown): v is string => typeof v === "string" && /^\d{4,6}$/.test(v);
 const isExpiry = (v: unknown): v is ExpiryKey => EXPIRY.some((e) => e.key === v);
 
 /** Only plain web links, mail and phone. Never javascript: or data:. */

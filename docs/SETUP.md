@@ -24,7 +24,7 @@ Every copy is separate: your copy, your Google Drive, your database, your keys. 
 | F-9 | Upload a whole folder with its subfolders. The same structure is created in Drive. Uploading on the home screen asks which folder the files go into. |
 | F-10 | Select many files at once (long-press, Select all, Cmd/Ctrl or Shift-click) and move, download or delete them together. |
 | F-11 | Deleted files and folders go to the Trash for 30 days. They can be restored or deleted for good, which frees the space in Google Drive. |
-| F-12 | Any file, folder or the profile card can be shared as a link, a QR code and a downloadable card. Links can expire, need a PIN, be frozen with a message and unfrozen, or be turned off for good. |
+| F-12 | Any file, folder or the profile card can be shared as a link, a QR code and a downloadable card. Links can expire, need a 6 digit PIN, be frozen with a message and unfrozen, or be turned off for good. |
 
 ### 1.2 Quality and security requirements
 
