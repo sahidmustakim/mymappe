@@ -20,7 +20,8 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/s/[slug]/contact
     const n = await whatsappNumber(found.row.user_id);
     if (n) to = `https://wa.me/${n}`;
   }
-  if (via === "email" && profile.show.email && profile.email) to = `mailto:${encodeURIComponent(profile.email).replace("%40", "@")}`;
+  // The address was checked when saved (no spaces, quotes or angle brackets); URL encodes the rest.
+  if (via === "email" && profile.show.email && profile.email) to = new URL(`mailto:${profile.email}`).toString();
   if (!to) return none();
   return NextResponse.redirect(to, { status: 303, headers: { "cache-control": "no-store", "x-robots-tag": "noindex, nofollow", "referrer-policy": "no-referrer" } });
 }

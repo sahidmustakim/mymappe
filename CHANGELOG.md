@@ -23,6 +23,7 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
 
 ### Security
 - Every profile item is sealed with AES-256-GCM as a whole before it is stored, so the database only knows which section an item belongs to. Hidden numbers are sent to the browser only when you tap the eye, through a same-site POST that is never cached.
+- In demo mode, hidden numbers are kept in memory only and never written to the browser's storage, so they are gone after a reload.
 
 ## [0.5.2] - 2026-12-09
 

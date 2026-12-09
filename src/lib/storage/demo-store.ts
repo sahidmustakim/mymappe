@@ -300,11 +300,12 @@ export function createDemoStore(): FolderStore {
       const old = id ? all.find((x) => x.id === id) : undefined;
       if (id && !old) throw new Error("Not found");
       const files = liveFiles();
+      const itemId = old?.id ?? crypto.randomUUID();
+      if (input.secret !== undefined) demoSecrets.set(itemId, input.secret);
       const item: DemoItem = {
-        id: old?.id ?? crypto.randomUUID(),
+        id: itemId,
         section: input.section,
         fields: input.fields,
-        full: input.secret ?? old?.full ?? "",
         expires: input.expires,
         remind: input.remind,
         fileId: input.fileId && files.has(input.fileId) ? input.fileId : null,
@@ -317,12 +318,13 @@ export function createDemoStore(): FolderStore {
       return masked(item, files);
     },
     async deleteProfileItem(id) {
+      demoSecrets.delete(id);
       localStorage.setItem(ITEMS_KEY, JSON.stringify(demoItems().filter((x) => x.id !== id)));
     },
     async revealProfileItem(id) {
       const i = demoItems().find((x) => x.id === id);
       if (!i) throw new Error("Not found");
-      return i.full;
+      return demoSecrets.get(id) ?? "";
     },
   };
 }
@@ -334,7 +336,12 @@ const SHARES_KEY = "mappe:demo-shares";
 const PROFILE_KEY = "mappe:demo-profile";
 const ITEMS_KEY = "mappe:demo-profile-items";
 
-type DemoItem = Omit<ProfileItem, "secret" | "hasSecret" | "file"> & { full: string; fileId: string | null };
+type DemoItem = Omit<ProfileItem, "secret" | "hasSecret" | "file"> & { fileId: string | null };
+/**
+ * Hidden numbers in the demo live in memory only, like demo files: never written to localStorage,
+ * so they are gone after a reload. A real copy encrypts them on the server.
+ */
+const demoSecrets = new Map<string, string>();
 export function demoItems(): DemoItem[] {
   try {
     const v = JSON.parse(localStorage.getItem(ITEMS_KEY) ?? "[]");
@@ -349,8 +356,8 @@ function masked(i: DemoItem, files: Map<string, { id: string; name: string; mime
     id: i.id,
     section: i.section,
     fields: i.fields,
-    secret: maskSecret(i.full),
-    hasSecret: !!i.full,
+    secret: maskSecret(demoSecrets.get(i.id) ?? ""),
+    hasSecret: !!demoSecrets.get(i.id),
     expires: i.expires,
     remind: i.remind,
     file: f ? { id: f.id, name: f.name, mime: f.mime } : null,
