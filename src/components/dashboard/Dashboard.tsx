@@ -36,6 +36,10 @@ import NameField from "@/components/folders/NameField";
 import PinnedShelf from "@/components/folders/PinnedShelf";
 import AddSheet, { type AddKind } from "@/components/files/AddSheet";
 import FileViewer from "@/components/files/FileViewer";
+import SmartScan from "@/components/smart/SmartScan";
+import { FileGlyph } from "@/components/files/FileCard";
+import { isImage, warmUp } from "@/lib/smart/ocr";
+import type { FoundFile } from "@/lib/smart/notes";
 import FolderPicker from "@/components/files/FolderPicker";
 import FolderView from "@/components/files/FolderView";
 import Menu, { type MenuItem } from "@/components/files/Menu";
@@ -71,6 +75,10 @@ async function each<T>(items: T[], fn: (t: T) => Promise<unknown>, n = 4) {
 export type DashboardUser = { name: string; email: string; picture: string | null };
 
 const KEEP_KEY = "mappe:keep-original";
+/** Smart scan reads photo uploads on this device. On unless turned off. */
+const SMART_KEY = "mappe:smart-scan";
+/** A scan longer than this is saved without reading it. */
+const SMART_MAX_PAGES = 6;
 
 export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "drive"; user?: DashboardUser }) {
   const store = useMemo<FolderStore | null>(
@@ -79,11 +87,17 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
   );
   const [account, setAccount] = useState(false);
   const [keepOriginal, setKeepOriginal] = useState(false);
+  const [smartOn, setSmartOn] = useState(true);
+  const [smart, setSmart] = useState<{ key: number; images: File[]; saved: Promise<FileItem | null> } | null>(null);
   const [usage, setUsage] = useState<{ used: number; limit: number } | null>(null);
   const [folders, setFolders] = useState<Folder[] | null>(null);
   const [filter, setFilter] = useState<FolderFilter>("all");
   const [sort, setSort] = useState<FolderSort>("az");
   const [query, setQuery] = useState("");
+  /** Files whose name or read text matches the search, with the query they belong to. */
+  const [found, setFound] = useState<{ q: string; files: FoundFile[] } | null>(null);
+  /** A search result to open once its folder has loaded. */
+  const openAfter = useRef<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [draftColor, setDraftColor] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -158,6 +172,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
         const g = h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
         setGreeting(first ? `${g}, ${first}` : g);
         setKeepOriginal(localStorage.getItem(KEEP_KEY) === "1");
+        setSmartOn(localStorage.getItem(SMART_KEY) !== "0");
       })
       .catch(() => {
         setFolders([]);
@@ -259,6 +274,32 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
       window.removeEventListener("popstate", pop);
     };
   }, [go, goTrash, goShares, goProfile]);
+
+  // Search also looks inside files: names, and the text Smart scan read from them.
+  useEffect(() => {
+    const q = query.trim();
+    if (!store || q.length < 2) return;
+    let live = true;
+    const t = window.setTimeout(() => {
+      store.searchFiles(q).then(
+        (files) => live && setFound({ q, files }),
+        () => live && setFound({ q, files: [] }),
+      );
+    }, 250);
+    return () => {
+      live = false;
+      window.clearTimeout(t);
+    };
+  }, [query, store]);
+
+  // Opens a search result once its folder is on screen.
+  useEffect(() => {
+    const id = openAfter.current;
+    if (!id || !view) return;
+    const i = view.files.findIndex((f) => f.id === id);
+    openAfter.current = null;
+    if (i >= 0) setViewer(i);
+  }, [view]);
 
   useEffect(() => {
     if (!openId || !store) return;
@@ -476,12 +517,19 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
   };
 
   const addFiles = useCallback(
-    async (id: string, picked: File[], scan = false) => {
+    async (id: string, picked: File[], scan = false, read = false) => {
       const files = picked.map(withType);
       const f = byId(id);
       if (!f || !store || !files.length) return;
       const live = store.kind === "google-drive";
-      if (live) say(scan && !keepOriginal ? "Preparing scan…" : files.length === 1 ? `Uploading ${files[0].name}…` : `Uploading ${files.length} files…`);
+      // Smart scan reads one photo from the library, or the pages of one camera scan, while the upload runs.
+      const readable = read && smartOn && files.every(isImage) && (scan ? files.length <= SMART_MAX_PAGES : files.length === 1);
+      let settle: (f: FileItem | null) => void = () => {};
+      if (readable) {
+        const saved = new Promise<FileItem | null>((ok) => (settle = ok));
+        setSmart({ key: Date.now(), images: files, saved });
+      }
+      if (live && !readable) say(scan && !keepOriginal ? "Preparing scan…" : files.length === 1 ? `Uploading ${files[0].name}…` : `Uploading ${files.length} files…`);
       let result;
       try {
         result = await store.addFiles(id, files, {
@@ -490,8 +538,10 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
           onProgress: (done, total) => live && total > 1 && done < total && say(`Uploading ${done + 1} of ${total} to ${f.name}…`),
         });
       } catch {
+        settle(null);
         return;
       }
+      settle(result.added[0] ?? null);
       if (result.saved) {
         await refresh().catch(() => {});
         const el = document.querySelector<HTMLElement>(`[data-tile="${CSS.escape(id)}"]`);
@@ -504,7 +554,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
           : `Added ${what} to ${f.name}${result.note ? ` (${result.note})` : ""}${result.failed ? `, ${result.failed} failed` : ""}`,
       );
     },
-    [byId, keepOriginal, refresh, say, store],
+    [byId, keepOriginal, refresh, say, smartOn, store],
   );
 
   /** Uploads a whole folder, keeping its subfolders. parentId null puts it on the home screen. */
@@ -835,6 +885,8 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
 
   const add = (kind: AddKind) => {
     setSheet(false);
+    // Start loading the reader while the camera or photo picker is open.
+    if (smartOn && (kind === "scan" || kind === "photos")) warmUp();
     if (kind === "new-folder") return startDraft();
     const input = inputFor(kind).current;
     if (!input) return;
@@ -855,9 +907,9 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
     });
   };
 
-  const fromInput = (picked: File[], scan = false) => {
+  const fromInput = (picked: File[], scan = false, read = false) => {
     const id = pending.current.folderId;
-    if (id && picked.length) void addFiles(id, picked, scan);
+    if (id && picked.length) void addFiles(id, picked, scan, read);
   };
 
   /* Keyboard: shortcuts on the selected folder, Escape steps back. */
@@ -1029,10 +1081,10 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
         </nav>
         <label className="search">
           <SearchIcon />
-          <span className="sr">Search folders</span>
+          <span className="sr">Search folders and files</span>
           <input
             type="search"
-            placeholder="Search folders"
+            placeholder="Search"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -1068,6 +1120,11 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
           onKeepOriginal={(v) => {
             setKeepOriginal(v);
             localStorage.setItem(KEEP_KEY, v ? "1" : "0");
+          }}
+          smartOn={smartOn}
+          onSmart={(v) => {
+            setSmartOn(v);
+            localStorage.setItem(SMART_KEY, v ? "1" : "0");
           }}
           onClose={() => setAccount(false)}
         />
@@ -1183,6 +1240,43 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
               <ChevronRightIcon />
             </button>
           ))}
+
+          {query.trim().length >= 2 && found?.q === query.trim() && (
+            <section className="found glass" aria-label="Files found">
+              <div className="sh">
+                <h2>Files</h2>
+                <span className="mono">{found.files.length ? `${found.files.length} found` : "None found"}</span>
+              </div>
+              {found.files.length > 0 && (
+                <ul>
+                  {found.files.map((f) => (
+                    <li key={f.id}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          openAfter.current = f.id;
+                          setQuery("");
+                          go(f.folderId);
+                        }}
+                      >
+                        <span className="found-ic" aria-hidden>
+                          <FileGlyph mime={f.mime} name={f.name} />
+                        </span>
+                        <span>
+                          <b>{f.name}</b>
+                          <small>
+                            {f.folder}
+                            {f.snippet && <> · {f.snippet}</>}
+                          </small>
+                        </span>
+                        <ChevronRightIcon />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
 
           <div className="sh">
             <h2>Pinned</h2>
@@ -1345,7 +1439,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
         accept="image/*"
         hidden
         onChange={(e) => {
-          fromInput(Array.from(e.target.files ?? []));
+          fromInput(Array.from(e.target.files ?? []), false, true);
           e.target.value = "";
         }}
       />
@@ -1356,7 +1450,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
         capture="environment"
         hidden
         onChange={(e) => {
-          fromInput(Array.from(e.target.files ?? []), true);
+          fromInput(Array.from(e.target.files ?? []), true, true);
           e.target.value = "";
         }}
       />
@@ -1394,6 +1488,35 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
           onIndex={setViewer}
           onClose={() => setViewer(null)}
           onMenu={(file, x, y) => setCtx({ x, y, label: `${file.name} actions`, items: fileItems(file, true) })}
+          onProfile={(section) => goProfile(section)}
+          onRead={async (file) => {
+            try {
+              const blob = await (await fetch(store.fileUrl(file))).blob();
+              setSmart({ key: Date.now(), images: [new File([blob], file.name, { type: file.mime })], saved: Promise.resolve(file) });
+            } catch {
+              say("Could not open this photo");
+            }
+          }}
+          say={say}
+        />
+      )}
+
+      {smart && store && (
+        <SmartScan
+          key={smart.key}
+          store={store}
+          images={smart.images}
+          saved={smart.saved}
+          onClose={() => setSmart(null)}
+          onAdded={(next, what) => {
+            setItems(next);
+            say(`Added to Profile: ${what}`);
+          }}
+          onTurnOff={() => {
+            setSmartOn(false);
+            localStorage.setItem(SMART_KEY, "0");
+            say("Smart scan is off. Turn it on again under Account.");
+          }}
         />
       )}
 
@@ -1490,12 +1613,16 @@ function AccountPanel({
   user,
   keepOriginal,
   onKeepOriginal,
+  smartOn,
+  onSmart,
   onClose,
 }: {
   mode: "demo" | "drive";
   user?: DashboardUser;
   keepOriginal: boolean;
   onKeepOriginal: (v: boolean) => void;
+  smartOn: boolean;
+  onSmart: (v: boolean) => void;
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -1532,6 +1659,14 @@ function AccountPanel({
           <small>Off: scans become a sharp, small PDF</small>
         </span>
         <input type="checkbox" checked={keepOriginal} onChange={(e) => onKeepOriginal(e.target.checked)} />
+        <i aria-hidden />
+      </label>
+      <label className="switch">
+        <span>
+          <b>Smart scan</b>
+          <small>Reads photos on this device and offers what it finds for your Profile</small>
+        </span>
+        <input type="checkbox" checked={smartOn} onChange={(e) => onSmart(e.target.checked)} />
         <i aria-hidden />
       </label>
       <div className="links">

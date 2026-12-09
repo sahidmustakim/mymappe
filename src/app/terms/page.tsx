@@ -14,7 +14,8 @@ export default function Terms() {
       <h2>Your documents stay yours</h2>
       <p>
         Everything you upload is stored in your own Google Drive. Mappe claims no rights over your files. You can open, move or
-        download them in Google Drive at any time, with or without Mappe.
+        download them in Google Drive at any time, with or without Mappe. Smart scan reads photos on your own device; the text it
+        finds is stored encrypted and you can forget it at any time.
       </p>
 
       <h2>No warranty</h2>

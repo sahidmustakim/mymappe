@@ -3,6 +3,7 @@ import { scanToPdf } from "@/lib/scan";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, formatBytes, mimeOf } from "@/lib/uploads";
 import type { Profile, Share } from "@/lib/shares";
 import type { ProfileItem } from "@/lib/profile";
+import type { FileNote, FoundFile } from "@/lib/smart/notes";
 import type { FolderStore, UploadResult } from "./types";
 
 export class StoreError extends Error {}
@@ -153,6 +154,18 @@ export function createDriveStore(): FolderStore {
     },
     async deleteProfileItem(id) {
       await api(`/api/profile/items/${id}`, { method: "DELETE" });
+    },
+    async getFileNote(fileId) {
+      return (await api<{ note: FileNote | null }>(`/api/files/${fileId}/note`)).note;
+    },
+    async saveFileNote(fileId, note) {
+      return (await api<{ note: FileNote }>(`/api/files/${fileId}/note`, { method: "PUT", body: JSON.stringify(note) })).note;
+    },
+    async deleteFileNote(fileId) {
+      await api(`/api/files/${fileId}/note`, { method: "DELETE" });
+    },
+    async searchFiles(q) {
+      return (await api<{ files: FoundFile[] }>(`/api/search?q=${encodeURIComponent(q)}`)).files;
     },
     async revealProfileItem(id) {
       return (await api<{ secret: string }>(`/api/profile/items/${id}/reveal`, { method: "POST" })).secret;

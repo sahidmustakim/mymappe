@@ -144,3 +144,32 @@ export const CheckCircleIcon = (p: P) => (
     <path d="m8.5 12.2 2.4 2.4 4.6-4.8" />
   </svg>
 );
+export const CheckIcon = (p: P) => (
+  <svg width="14" height="14" viewBox="0 0 24 24" strokeWidth={2.6} {...base} aria-hidden {...p}>
+    <path d="m5 12 5 5 9-10" />
+  </svg>
+);
+export const WarnIcon = (p: P) => (
+  <svg width="18" height="18" viewBox="0 0 24 24" strokeWidth={2} {...base} aria-hidden {...p}>
+    <path d="M12 9v4M12 17h.01" />
+    <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0" />
+  </svg>
+);
+export const DetailsIcon = (p: P) => (
+  <svg width="20" height="20" viewBox="0 0 24 24" strokeWidth={1.9} {...base} aria-hidden {...p}>
+    <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+    <path d="M14 3v5h5M9 13h6M9 17h4" />
+  </svg>
+);
+export const CopyIcon = (p: P) => (
+  <svg width="16" height="16" viewBox="0 0 24 24" strokeWidth={2} {...base} aria-hidden {...p}>
+    <rect x="9" y="9" width="12" height="12" rx="3" />
+    <path d="M5 15V5a2 2 0 0 1 2-2h10" />
+  </svg>
+);
+export const ShieldIcon = (p: P) => (
+  <svg width="18" height="18" viewBox="0 0 24 24" strokeWidth={2} {...base} aria-hidden {...p}>
+    <rect x="4" y="11" width="16" height="10" rx="2" />
+    <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+  </svg>
+);
