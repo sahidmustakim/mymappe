@@ -46,3 +46,8 @@ next-env.d.ts
 *.p12
 service-account*.json
 credentials*.json
+
+# end-to-end tests: saved sign-in sessions and reports
+/e2e/.auth/
+/test-results/
+/playwright-report/

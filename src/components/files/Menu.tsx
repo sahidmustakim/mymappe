@@ -35,12 +35,15 @@ export default function Menu({ x, y, label, items, onClose }: { x: number; y: nu
     window.addEventListener("pointerdown", away, true);
     window.addEventListener("keydown", key);
     window.addEventListener("resize", onClose);
-    window.addEventListener("scroll", onClose, { passive: true });
+    // Close on a real scroll only. A scroll that is just settling when the menu opens must not shut it at once.
+    const y0 = window.scrollY;
+    const scrolled = () => Math.abs(window.scrollY - y0) > 12 && onClose();
+    window.addEventListener("scroll", scrolled, { passive: true });
     return () => {
       window.removeEventListener("pointerdown", away, true);
       window.removeEventListener("keydown", key);
       window.removeEventListener("resize", onClose);
-      window.removeEventListener("scroll", onClose);
+      window.removeEventListener("scroll", scrolled);
     };
   }, [onClose]);
 

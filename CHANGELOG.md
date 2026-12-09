@@ -6,6 +6,17 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-09
+
+### Added
+- Empty Trash has its own animation: every item is pulled into one stack, crumpled into a paper ball and dropped into the bin, which counts down to zero.
+- End-to-end tests with Playwright: `npm test` runs the whole app in demo mode (also on every pull request), `npm run test:login` and `npm run test:drive` check a signed-in copy against your real Google Drive. See [docs/TESTING.md](docs/TESTING.md).
+
+- GitHub checks on every pull request: types, lint and the demo tests, plus a [Trivy](https://github.com/aquasecurity/trivy) scan for vulnerable packages and leaked secrets (also every Monday).
+
+### Fixed
+- A folder or file menu no longer closes by itself when it is opened right as the page finishes scrolling.
+
 ## [0.4.0] - 2026-12-09
 
 ### Added

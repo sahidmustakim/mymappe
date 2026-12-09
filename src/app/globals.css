@@ -537,3 +537,13 @@ button.logo { border: 0; background: none; padding: 0; color: inherit; cursor: p
   .fcard .chk { left: 14px; top: 14px; }
   .fvh .tools .pill.danger { display: inline-flex; }
 }
+
+/* Empty Trash: a crumpled paper ball and a puff of dust */
+.paperball { position: fixed; z-index: 97; width: 68px; height: 68px; pointer-events: none; border-radius: 48% 52% 45% 55%;
+  background:
+    linear-gradient(115deg, transparent 38%, rgba(0, 0, 0, 0.12) 39% 41%, transparent 42%),
+    linear-gradient(35deg, transparent 52%, rgba(0, 0, 0, 0.1) 53% 55%, transparent 56%),
+    linear-gradient(160deg, transparent 22%, rgba(0, 0, 0, 0.08) 23% 25%, transparent 26%),
+    radial-gradient(circle at 34% 30%, #fff, #e9e9ee 45%, #b9b9c3);
+  box-shadow: inset -6px -8px 14px rgba(0, 0, 0, 0.18), 0 14px 28px -10px rgba(0, 0, 0, 0.5); }
+.puff { position: fixed; z-index: 99; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, rgba(255, 255, 255, 0.9), rgba(220, 220, 230, 0.4) 60%, transparent 70%); }

@@ -48,6 +48,10 @@ Then open http://localhost:3000.
 
 Next.js 16 (App Router, Cache Components), React 19, TypeScript, Tailwind CSS 4, Neon Postgres, Google Drive API. Deployed on Vercel.
 
+## Tests
+
+`npm test` runs end-to-end tests in demo mode, with no keys needed. To test your own signed-in copy against your real Drive, see [docs/TESTING.md](docs/TESTING.md).
+
 ## Versions and releases
 
 - `main` is always the version that runs in production.
