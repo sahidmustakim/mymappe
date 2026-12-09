@@ -6,6 +6,15 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-09
+
+### Added
+- Empty Trash has its own animation: every item is pulled into one stack, crumpled into a paper ball and dropped into the bin, which counts down to zero.
+- End-to-end tests with Playwright: `npm test` runs the whole app in demo mode (also on every pull request), `npm run test:login` and `npm run test:drive` check a signed-in copy against your real Google Drive. See [docs/TESTING.md](docs/TESTING.md).
+
+### Fixed
+- A folder or file menu no longer closes by itself when it is opened right as the page finishes scrolling.
+
 ## [0.4.0] - 2026-12-09
 
 ### Added
@@ -13,8 +22,6 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
 - A bar at the bottom while selecting: Move, Download and Move to Trash for all of them in one go.
 - Trash: deleted files and folders wait there for 30 days. Restore them, delete them for good to free the space in Google Drive, or empty the whole Trash. The Trash shows how many items it holds in the dock and the top bar.
 - A delete animation made for Mappe: the cards arc into a glass bin that rises from the bottom, the lid closes and the bin shows how many went in. Deleting for good runs the cards through a shredder; restored items float away.
-- Empty Trash has its own animation: every item is pulled into one stack, crumpled into a paper ball and dropped into the bin, which counts down to zero.
-- End-to-end tests with Playwright: `npm test` runs the whole app in demo mode (also on every pull request), `npm run test:login` and `npm run test:drive` check a signed-in copy against your real Google Drive. See [docs/TESTING.md](docs/TESTING.md).
 - Any kind of file can be uploaded now, up to 1 GB each: text, CSV, Word, ZIP, video, audio and more.
 - The viewer plays videos and audio, shows text files, and shows CSV files as a table. Other files get a Download and an Open in Google Drive button.
 
@@ -22,9 +29,6 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
 - Deleting a file from the viewer closes the viewer, instead of jumping to the next file.
 - Deleting moves files and folders to the Trash; the toast says so and Undo still works.
 - The Shares placeholder in the dock is replaced by the Trash.
-
-### Fixed
-- A folder or file menu no longer closes by itself when it is opened right as the page finishes scrolling.
 
 ### Security
 - Only safe types are shown inline (PDF, common images, video, audio). Text files are sent as plain text. Everything else is always a download.
