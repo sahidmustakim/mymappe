@@ -6,6 +6,15 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-09
+
+### Changed
+- Long titles on share cards fit themselves: the text gets smaller step by step and wraps onto two lines before anything is cut. Same on screen and in the downloaded PNG.
+- A file's card title starts without the file extension ("Passport" instead of "Passport.pdf"). It can still be edited.
+
+### Fixed
+- The signed-in tests: the PIN check now matches the page wording, and the Trash test waits for Restore to finish before deleting. All five pass against a live copy.
+
 ## [0.5.1] - 2026-12-09
 
 ### Fixed

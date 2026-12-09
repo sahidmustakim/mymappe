@@ -570,7 +570,10 @@ button.logo { border: 0; background: none; padding: 0; color: inherit; cursor: p
 .sc-top .mono, .sc-bot .mono { color: rgba(255,255,255,.8); font-size: 2.4cqw; }
 .sc-chip { grid-column: 1; align-self: center; width: 9.1cqw; height: 6.9cqw; border-radius: 1.4cqw; background: linear-gradient(135deg, #f6e7b0, #c9a548); box-shadow: inset 0 0 0 1px rgba(90,70,20,.35); }
 .sc-bot { grid-column: 1; display: grid; gap: .4cqw; min-width: 0; }
-.sc-title { font-family: var(--font-display); font-size: 6cqw; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-title { font-family: var(--font-display); font-size: 6cqw; line-height: 1.12; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.sc-title[data-len="m"] { font-size: 5.3cqw; }
+.sc-title[data-len="l"] { font-size: 4.7cqw; }
+.sc-title[data-len="xl"] { font-size: 4.2cqw; }
 .sc-bot > span:not(.mono) { font-size: 3cqw; opacity: .9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sc-qr { grid-column: 2; grid-row: 1 / 4; align-self: center; width: 29.7cqw; aspect-ratio: 1; border-radius: 2.6cqw; background: #fff; padding: .6cqw; box-shadow: 0 1cqw 2.4cqw rgba(0,0,0,.25); margin-inline-start: 4cqw; }
 .sc-qr .qr { width: 100%; height: 100%; display: block; }

@@ -34,7 +34,9 @@ export function ShareCardView({ share, url, kind, title, color, owner }: { share
       </div>
       <span className="sc-chip" aria-hidden />
       <div className="sc-bot">
-        <b className="sc-title">{title || "Untitled"}</b>
+        <b className="sc-title" data-len={title.length > 34 ? "xl" : title.length > 22 ? "l" : title.length > 16 ? "m" : undefined}>
+          {title || "Untitled"}
+        </b>
         {owner && <span>Shared by {owner}</span>}
         <span className="mono">
           {share ? expiryLabel(share.expiresAt).toUpperCase() : "NEW LINK"}
@@ -63,7 +65,7 @@ type Props = {
 
 export default function ShareSheet({ store, target, existing, defaultOwner, onClose, onChange, say }: Props) {
   const [share, setShare] = useState<Share | null>(existing);
-  const [title, setTitle] = useState(existing?.title ?? target.name);
+  const [title, setTitle] = useState(existing?.title ?? (target.kind === "file" ? target.name.replace(/\.[A-Za-z0-9]{1,6}$/, "") || target.name : target.name));
   const [note, setNote] = useState(existing?.note ?? "");
   const [owner, setOwner] = useState(existing?.ownerName ?? defaultOwner ?? "");
   const [expiry, setExpiry] = useState<ExpiryKey>(target.kind === "profile" ? "never" : "7d");
