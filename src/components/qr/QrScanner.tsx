@@ -44,8 +44,9 @@ export default function QrScanner({ store, onClose, onShares, say }: Props) {
   const [torch, setTorch] = useState<boolean | null>(null);
   const [found, setFound] = useState<Found | null>(null);
   const [reveal, setReveal] = useState(false);
-  /** A picked photo, shown inside the corners while its result is up. */
-  const [still, setStill] = useState<string | null>(null);
+  /** A picked photo, drawn inside the corners while its result is up. */
+  const [still, setStill] = useState<ImageBitmap | null>(null);
+  const stillCanvas = useRef<HTMLCanvasElement>(null);
   const foundRef = useRef<Found | null>(null);
   const track = useRef<MediaStreamTrack | null>(null);
 
@@ -110,7 +111,14 @@ export default function QrScanner({ store, onClose, onShares, say }: Props) {
     setStill(null);
   }, []);
 
-  useEffect(() => () => void (still && URL.revokeObjectURL(still)), [still]);
+  // Drawn as pixels, so nothing from the picked file becomes an address in the page.
+  useEffect(() => {
+    const c = stillCanvas.current;
+    if (!still || !c) return;
+    c.width = still.width;
+    c.height = still.height;
+    c.getContext("2d")?.drawImage(still, 0, 0);
+  }, [still]);
 
   useEffect(() => {
     closeBtn.current?.focus();
@@ -129,11 +137,13 @@ export default function QrScanner({ store, onClose, onShares, say }: Props) {
     try {
       const bmp = await createImageBitmap(file);
       const text = await readCode(bmp, true);
-      bmp.close();
       if (text) {
-        setStill(URL.createObjectURL(file));
+        setStill(bmp);
         show(text);
-      } else say("No QR code found in that picture");
+      } else {
+        bmp.close();
+        say("No QR code found in that picture");
+      }
     } catch {
       say("Could not open that picture");
     }
@@ -179,7 +189,7 @@ export default function QrScanner({ store, onClose, onShares, say }: Props) {
 
       {(camera !== "none" || still) && (
         <div className="qs-frame" aria-hidden>
-          {still && <img src={still} alt="" />}
+          {still && <canvas ref={stillCanvas} />}
           <i />
           <i />
           <i />
