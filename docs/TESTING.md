@@ -9,7 +9,7 @@ npx playwright install chromium   # once
 npm test
 ```
 
-This builds the app with every key blanked, starts it on port 3100 in demo mode and runs the tests in `e2e/demo.spec.ts`:
+This builds the app with every key blanked, starts it on port 3100 in demo mode and runs the tests in `e2e/demo.spec.ts` and `e2e/share.spec.ts`:
 
 - uploading any kind of file and previewing text, CSV, images and other files
 - deleting from the viewer closes it
@@ -17,6 +17,9 @@ This builds the app with every key blanked, starts it on port 3100 in demo mode 
 - the Trash: restore, delete for good (with its confirm step), empty
 - deleted folders go to the Trash and come back
 - the bin and paper-ball animations run and leave nothing behind
+- sharing a folder: the visitor page, freeze with your own message, the default message, unfreeze, turn off
+- a PIN keeps a link closed until the right PIN is typed
+- the profile card: name, links, the page visitors see, and the card PNG download
 
 The same tests run on GitHub for every pull request (`.github/workflows/test.yml`). No secrets are used there.
 
@@ -33,7 +36,7 @@ The Trivy action is pinned to an exact commit, because its version tags were onc
 
 ## 2. Signed-in tests (your real Google Drive)
 
-These check the real thing: uploads reach Drive, file content is served with safe headers, and Trash, Restore and Delete for good work end to end.
+These check the real thing: uploads reach Drive, file content is served with safe headers, Trash, Restore and Delete for good work end to end, and share links behave for a visitor with no session: freeze message, PIN, download off, files outside the share refused, turned-off links gone.
 
 **Sign in once.** Google sign-in needs your own password, so you do this step yourself:
 

@@ -1,5 +1,6 @@
 import { MAX_NAME, STARTER_FOLDERS, safeColor, type FileItem, type Folder, type TrashItem } from "@/lib/folders";
 import { mimeOf } from "@/lib/uploads";
+import { EMPTY_PROFILE, expiresFrom, type Profile, type Share } from "@/lib/shares";
 import type { FolderStore } from "./types";
 
 const KEY = "mymappe:demo:folders:v1";
@@ -222,5 +223,95 @@ export function createDemoStore(): FolderStore {
       const items = await this.listTrash();
       await this.deleteForever(items);
     },
+    async listShares() {
+      return demoShares().map(publicPart);
+    },
+    async createShare(input) {
+      const all = demoShares();
+      const s: DemoShare = {
+        id: crypto.randomUUID(),
+        slug: randomSlug(),
+        kind: input.kind,
+        targetId: input.targetId,
+        title: input.title,
+        note: input.note,
+        color: input.color,
+        ownerName: input.ownerName,
+        allowDownload: input.allowDownload,
+        hasPin: !!input.pin,
+        pin: input.pin,
+        expiresAt: expiresFrom(input.expiresIn),
+        frozen: false,
+        freezeMessage: null,
+        revoked: false,
+        views: 0,
+        createdAt: Date.now(),
+      };
+      saveDemoShares([s, ...all]);
+      return publicPart(s);
+    },
+    async updateShare(id, p) {
+      const all = demoShares();
+      const s = all.find((x) => x.id === id && !x.revoked) ?? fail("This card is gone or turned off");
+      Object.assign(s, {
+        ...("title" in p && { title: p.title }),
+        ...("note" in p && { note: p.note ?? null }),
+        ...("color" in p && { color: p.color }),
+        ...("ownerName" in p && { ownerName: p.ownerName ?? null }),
+        ...("allowDownload" in p && { allowDownload: p.allowDownload }),
+        ...("pin" in p && { pin: p.pin ?? null, hasPin: !!p.pin }),
+        ...(p.expiresIn && { expiresAt: expiresFrom(p.expiresIn) }),
+        ...("frozen" in p && { frozen: p.frozen }),
+        ...("freezeMessage" in p && { freezeMessage: p.freezeMessage ?? null }),
+      });
+      saveDemoShares(all);
+      return publicPart(s);
+    },
+    async revokeShare(id, forever) {
+      const all = demoShares();
+      saveDemoShares(forever ? all.filter((x) => x.id !== id) : all.map((x) => (x.id === id ? { ...x, revoked: true } : x)));
+    },
+    async getProfile() {
+      try {
+        return { ...EMPTY_PROFILE, ...(JSON.parse(localStorage.getItem(PROFILE_KEY) ?? "null") as Profile | null) };
+      } catch {
+        return EMPTY_PROFILE;
+      }
+    },
+    async saveProfile(profile) {
+      localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+      return profile;
+    },
   };
 }
+
+/* Demo share cards live in this browser only, so the public page can show them in the same browser. */
+
+export type DemoShare = Share & { pin: string | null };
+const SHARES_KEY = "mappe:demo-shares";
+const PROFILE_KEY = "mappe:demo-profile";
+
+export function demoShares(): DemoShare[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(SHARES_KEY) ?? "[]");
+    return Array.isArray(v) ? (v as DemoShare[]) : [];
+  } catch {
+    return [];
+  }
+}
+export function saveDemoShares(list: DemoShare[]) {
+  localStorage.setItem(SHARES_KEY, JSON.stringify(list));
+}
+export function demoProfile(): Profile {
+  try {
+    return { ...EMPTY_PROFILE, ...(JSON.parse(localStorage.getItem(PROFILE_KEY) ?? "null") as Profile | null) };
+  } catch {
+    return EMPTY_PROFILE;
+  }
+}
+const publicPart = (s: DemoShare): Share => {
+  const copy: Partial<DemoShare> = { ...s };
+  delete copy.pin;
+  return copy as Share;
+};
+const randomSlug = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"[b % 62]).join("");

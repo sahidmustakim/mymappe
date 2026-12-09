@@ -19,14 +19,17 @@ import { createDemoStore } from "@/lib/storage/demo-store";
 import { createDriveStore } from "@/lib/storage/drive-store";
 import type { FolderStore } from "@/lib/storage/types";
 import { cleanFileName, formatBytes } from "@/lib/uploads";
-import { CameraIcon, DownloadIcon, HomeIcon, MoveIcon, PlusIcon, RestoreIcon, SearchIcon, SortIcon, TrashIcon, UploadIcon, UserIcon } from "@/components/icons";
+import { DownloadIcon, LinkIcon, HomeIcon, MoveIcon, PlusIcon, RestoreIcon, SearchIcon, SortIcon, TrashIcon, UploadIcon, UserIcon } from "@/components/icons";
 import ConfirmSheet from "@/components/files/ConfirmSheet";
 import SelectBar from "@/components/files/SelectBar";
 import TrashView from "@/components/files/TrashView";
 import { captureFlip, emptyAll, flyToBin, popOut, shred } from "@/lib/motion";
 import FolderIcon from "@/components/folders/FolderIcon";
 import FolderTile from "@/components/folders/FolderTile";
-import FolderMenu, { type MenuAction, type ShareWindow } from "@/components/folders/FolderMenu";
+import FolderMenu, { type MenuAction } from "@/components/folders/FolderMenu";
+import ShareSheet, { type ShareTarget } from "@/components/share/ShareSheet";
+import SharesView from "@/components/share/SharesView";
+import { shareState, type Profile, type Share } from "@/lib/shares";
 import NameField from "@/components/folders/NameField";
 import PinnedShelf from "@/components/folders/PinnedShelf";
 import AddSheet, { type AddKind } from "@/components/files/AddSheet";
@@ -45,7 +48,11 @@ const folderFromUrl = () => {
   const f = new URLSearchParams(window.location.search).get("f");
   return f && UUID.test(f) ? f : null;
 };
-const trashInUrl = () => new URLSearchParams(window.location.search).get("view") === "trash";
+const viewInUrl = () => {
+  const v = new URLSearchParams(window.location.search).get("view");
+  return v === "trash" || v === "shares" ? v : null;
+};
+const trashInUrl = () => viewInUrl() === "trash";
 
 /** Runs work over items, a few at a time, so many deletions do not flood the server. */
 async function each<T>(items: T[], fn: (t: T) => Promise<unknown>, n = 4) {
@@ -95,6 +102,10 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
   const [trashOpen, setTrashOpen] = useState(false);
   const [trash, setTrash] = useState<TrashItem[] | null>(null);
   const [trashCount, setTrashCount] = useState(0);
+  const [sharesOpen, setSharesOpen] = useState(false);
+  const [shares, setShares] = useState<Share[] | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [shareSheet, setShareSheet] = useState<{ target: ShareTarget; existing: Share | null } | null>(null);
   const [confirm, setConfirm] = useState<{ title: string; body: string; action: string; run: () => void } | null>(null);
   const filesRef = useRef<HTMLDivElement>(null);
   const trashRef = useRef<HTMLDivElement>(null);
@@ -165,6 +176,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
     setSelecting(false);
     setChecked(new Set());
     setTrashOpen(false);
+    setSharesOpen(false);
     if (openRef.current !== id) setView(null);
     openRef.current = id;
     setOpenId(id);
@@ -182,6 +194,17 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
       .catch(() => setTrash([]));
   }, [store]);
 
+  const goShares = useCallback(
+    (push = true) => {
+      go(null, false);
+      setSharesOpen(true);
+      if (push) window.history.pushState(null, "", "/app?view=shares");
+      store?.listShares().then(setShares, () => setShares([]));
+      store?.getProfile().then(setProfile, () => {});
+    },
+    [go, store],
+  );
+
   const goTrash = useCallback(
     (push = true) => {
       go(null, false);
@@ -196,14 +219,14 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
   useEffect(() => {
     // Opening a link to a folder (or reloading inside one): show it once the page is ready.
     const fromUrl = folderFromUrl();
-    const t = fromUrl || trashInUrl() ? window.setTimeout(() => (fromUrl ? go(fromUrl, false) : goTrash(false)), 0) : 0;
-    const pop = () => (trashInUrl() ? goTrash(false) : go(folderFromUrl(), false));
+    const t = fromUrl || viewInUrl() ? window.setTimeout(() => (fromUrl ? go(fromUrl, false) : viewInUrl() === "trash" ? goTrash(false) : goShares(false)), 0) : 0;
+    const pop = () => (viewInUrl() === "trash" ? goTrash(false) : viewInUrl() === "shares" ? goShares(false) : go(folderFromUrl(), false));
     window.addEventListener("popstate", pop);
     return () => {
       window.clearTimeout(t);
       window.removeEventListener("popstate", pop);
     };
-  }, [go, goTrash]);
+  }, [go, goTrash, goShares]);
 
   useEffect(() => {
     if (!openId || !store) return;
@@ -543,18 +566,32 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
     if (a === "delete") void remove(f.id);
   };
 
-  const onShare = (w: ShareWindow) => {
+  const onShare = () => {
     const f = menu && byId(menu.id);
     setMenu(null);
-    if (!f) return;
-    // Real expiring links are created on the server in a later version. This is a preview of the flow.
-    const token = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
-    const link = `${window.location.origin}/s/${token}`;
-    navigator.clipboard
-      ?.writeText(link)
-      .then(() => say(`Preview link for ${f.name} copied · would expire in ${w.label}`))
-      .catch(() => say(`Preview link: ${link}`));
+    if (f) void openShare({ kind: "folder", id: f.id, name: f.name, color: f.color });
   };
+
+  /* Sharing: one sheet for files, folders and the profile card. An existing live link is reused. */
+  const openShare = async (target: ShareTarget) => {
+    if (!store) return;
+    try {
+      const list = await store.listShares();
+      setShares(list);
+      const existing = list.find((s) => s.kind === target.kind && s.targetId === target.id && ["active", "frozen"].includes(shareState(s))) ?? null;
+      setShareSheet({ target, existing });
+    } catch (e) {
+      say(e instanceof Error ? e.message : "Could not open sharing");
+    }
+  };
+  const openExistingShare = (s: Share) =>
+    setShareSheet({ target: { kind: s.kind, id: s.targetId, name: s.title, color: s.color }, existing: s });
+  const shareChanged = (s: Share, removed?: boolean) =>
+    setShares((cur) => {
+      const list = cur ?? [];
+      if (removed) return list.filter((x) => x.id !== s.id);
+      return list.some((x) => x.id === s.id) ? list.map((x) => (x.id === s.id ? s : x)) : [s, ...list];
+    });
 
   /* Files */
 
@@ -751,6 +788,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
           a.click();
         },
       },
+      { label: "Share link and QR…", onSelect: () => void openShare({ kind: "file", id: file.id, name: file.name, color: view?.folder.color ?? "#3D7BFA" }) },
       { label: "Rename", onSelect: () => setRenaming(file) },
       { label: "Move to…", onSelect: () => moveFile(file) },
       ...(drive ? [{ label: "Open in Google Drive", onSelect: () => window.open(drive, "_blank", "noopener,noreferrer") }] : []),
@@ -794,7 +832,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      if (t.closest?.("input, textarea, [role=menu], [role=dialog]") || viewer !== null || sheet || picker || renaming || confirm) return;
+      if (t.closest?.("input, textarea, [role=menu], [role=dialog]") || viewer !== null || sheet || picker || renaming || confirm || shareSheet) return;
       const order = trashOpen ? (trash ?? []).map((x) => x.id) : files.map((x) => x.id);
       if ((openId || trashOpen) && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a" && order.length) {
         e.preventDefault();
@@ -812,7 +850,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
         return;
       }
       if (e.key === "Escape") {
-        if (trashOpen) return go(null);
+        if (trashOpen || sharesOpen) return go(null);
         if (selected) return setSelected(null);
         if (openId) return go(view && view.path.length > 1 ? view.path[view.path.length - 2].id : null);
         return;
@@ -918,7 +956,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
         <nav className="nav" aria-label="Main">
           <a
             href="/app"
-            aria-current={openId || trashOpen ? undefined : "page"}
+            aria-current={openId || trashOpen || sharesOpen ? undefined : "page"}
             onClick={(e) => {
               e.preventDefault();
               go(null);
@@ -935,6 +973,16 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
             }}
           >
             Trash{trashCount ? <span className="nbadge">{trashCount}</span> : null}
+          </a>
+          <a
+            href="/app?view=shares"
+            aria-current={sharesOpen ? "page" : undefined}
+            onClick={(e) => {
+              e.preventDefault();
+              goShares();
+            }}
+          >
+            Shares
           </a>
         </nav>
         <label className="search">
@@ -983,7 +1031,23 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
         />
       )}
 
-      {trashOpen && store ? (
+      {sharesOpen && store ? (
+        <SharesView
+          shares={shares}
+          profile={profile}
+          onBack={() => go(null)}
+          onOpen={openExistingShare}
+          onSaveProfile={async (p) => {
+            try {
+              setProfile(await store.saveProfile(p));
+              say("Profile saved");
+            } catch (e) {
+              say(e instanceof Error ? e.message : "Could not save the profile");
+            }
+          }}
+          onProfileCard={() => void openShare({ kind: "profile", id: null, name: profile?.name || user?.name || "My profile", color: profile?.color ?? "#3D7BFA" })}
+        />
+      ) : trashOpen && store ? (
         <TrashView
           store={store}
           items={trash}
@@ -1167,7 +1231,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
         />
       ) : (
       <nav className="dock glass" aria-label="App">
-        <button type="button" aria-label="Home" aria-current={openId || trashOpen ? undefined : "page"} onClick={() => go(null)}>
+        <button type="button" aria-label="Home" aria-current={openId || trashOpen || sharesOpen ? undefined : "page"} onClick={() => go(null)}>
           <HomeIcon />
         </button>
         <button type="button" aria-label={trashCount ? `Trash, ${trashCount} items` : "Trash"} aria-current={trashOpen ? "page" : undefined} onClick={() => goTrash()}>
@@ -1177,8 +1241,8 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
         <button type="button" className="plus" aria-label="Add" aria-haspopup="dialog" aria-expanded={sheet} onClick={() => setSheet(true)}>
           <PlusIcon width={26} height={26} />
         </button>
-        <button type="button" aria-label="Scan a document" onClick={() => add("scan")}>
-          <CameraIcon />
+        <button type="button" aria-label="Shares" aria-current={sharesOpen ? "page" : undefined} onClick={() => goShares()}>
+          <LinkIcon />
         </button>
         <button type="button" aria-label="Account" onClick={() => setAccount((a) => !a)}>
           <UserIcon />
@@ -1257,6 +1321,19 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
       )}
 
       {ctx && <Menu x={ctx.x} y={ctx.y} label={ctx.label} items={ctx.items} onClose={() => setCtx(null)} />}
+
+      {shareSheet && store && (
+        <ShareSheet
+          key={shareSheet.existing?.id ?? `${shareSheet.target.kind}:${shareSheet.target.id}`}
+          store={store}
+          target={shareSheet.target}
+          existing={shareSheet.existing}
+          defaultOwner={user?.name ?? null}
+          onClose={() => setShareSheet(null)}
+          onChange={shareChanged}
+          say={say}
+        />
+      )}
 
       {confirm && <ConfirmSheet title={confirm.title} body={confirm.body} confirm={confirm.action} onConfirm={confirm.run} onClose={() => setConfirm(null)} />}
 

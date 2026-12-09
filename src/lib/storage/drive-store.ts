@@ -1,6 +1,7 @@
 import type { FileItem, Folder, FolderContents, TrashItem } from "@/lib/folders";
 import { scanToPdf } from "@/lib/scan";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, formatBytes, mimeOf } from "@/lib/uploads";
+import type { Profile, Share } from "@/lib/shares";
 import type { FolderStore, UploadResult } from "./types";
 
 export class StoreError extends Error {}
@@ -123,6 +124,24 @@ export function createDriveStore(): FolderStore {
     },
     async emptyTrash() {
       await api("/api/trash", { method: "DELETE" });
+    },
+    async listShares() {
+      return (await api<{ shares: Share[] }>("/api/shares")).shares;
+    },
+    async createShare(input) {
+      return (await api<{ share: Share }>("/api/shares", { method: "POST", body: JSON.stringify(input) })).share;
+    },
+    async updateShare(id, patch) {
+      return (await api<{ share: Share }>(`/api/shares/${id}`, { method: "PATCH", body: JSON.stringify(patch) })).share;
+    },
+    async revokeShare(id, forever) {
+      await api(`/api/shares/${id}${forever ? "?forever=1" : ""}`, { method: "DELETE" });
+    },
+    async getProfile() {
+      return (await api<{ profile: Profile }>("/api/profile")).profile;
+    },
+    async saveProfile(profile) {
+      return (await api<{ profile: Profile }>("/api/profile", { method: "PUT", body: JSON.stringify(profile) })).profile;
     },
   };
 }

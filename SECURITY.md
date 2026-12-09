@@ -19,7 +19,9 @@ Mappe holds personal documents, so security is part of the design, not an add-on
 - Every request that changes data must come from the same site (Origin check).
 - Uploads go from the browser straight to Google Drive through a one-time upload address. The server checks each new file with Google before recording it.
 - Secrets come from environment variables only. `.env*` files are git-ignored, except `.env.example`.
-- Share links use long random tokens stored as hashes. Expiry, PIN, freeze and revoke are checked on the server for every view.
+- Share links use random 96-bit tokens. Expiry, freeze, PIN and Turn off are checked on the server for every page and every file request, and a file must really be inside the shared file or folder (and not in the Trash, nor inside a folder in the Trash).
+- Share PINs are stored as PBKDF2-SHA256 hashes (210,000 rounds). Five wrong tries lock the link for 15 minutes. The right PIN gives a sealed cookie for that one link, valid 12 hours, which stops working when the PIN changes.
+- Visitors see only the public name the owner typed on the card, never the owner's email or Drive details. Downloads are off unless the owner turns them on. Shared pages send `noindex`.
 - Viewers of a share link never receive a Drive link or file id; the server streams the file.
 - AI agents are read-only. Any action that changes or shares data needs the owner's confirmation.
 - Security headers are set for every route: CSP, HSTS, no framing, strict referrer and permissions policies.
@@ -29,7 +31,7 @@ Mappe holds personal documents, so security is part of the design, not an add-on
 ## Planned hardening
 
 - Nonce-based Content Security Policy for scripts.
-- Rate limits on sign-in, share-link PINs and AI endpoints.
+- Rate limits on sign-in and AI endpoints, and per-visitor limits on share-link PINs (today the lock is per link).
 
 ## Reporting a vulnerability
 

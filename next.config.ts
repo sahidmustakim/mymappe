@@ -47,7 +47,18 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       // Every page and API answer, except file content, which the app shows in its own viewer.
-      { source: "/((?!api/files/[^/]+/content$).*)", headers: securityHeaders },
+      { source: "/((?!api/files/[^/]+/content$|s/[^/]+/f/[^/]+$).*)", headers: securityHeaders },
+      // Shared links are private by nature: never indexed by search engines.
+      { source: "/s/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
+      {
+        // A shared file may be framed by Mappe's own share page (PDFs, text), never by another site.
+        source: "/s/:slug/f/:id",
+        headers: [
+          { key: "Content-Security-Policy", value: "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'self'" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          ...securityHeaders.filter((h) => !["Content-Security-Policy", "X-Frame-Options"].includes(h.key)),
+        ],
+      },
       {
         // File content may be framed by Mappe itself (the PDF viewer), never by another site.
         source: "/api/files/:id/content",
