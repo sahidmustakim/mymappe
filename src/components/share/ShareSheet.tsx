@@ -191,7 +191,7 @@ export default function ShareSheet({ store, target, existing, defaultOwner, onCl
                 Share…
               </button>
             )}
-            <a className="pill" href={url ?? "#"} target="_blank" rel="noopener noreferrer">
+            <a className="pill" href={/^[A-Za-z0-9_-]+$/.test(share.slug) ? `/s/${share.slug}` : "#"} target="_blank" rel="noopener noreferrer">
               Open link
             </a>
           </div>
