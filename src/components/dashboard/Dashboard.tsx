@@ -23,7 +23,7 @@ import { CameraIcon, DownloadIcon, HomeIcon, MoveIcon, PlusIcon, RestoreIcon, Se
 import ConfirmSheet from "@/components/files/ConfirmSheet";
 import SelectBar from "@/components/files/SelectBar";
 import TrashView from "@/components/files/TrashView";
-import { captureFlip, flyToBin, popOut, shred } from "@/lib/motion";
+import { captureFlip, emptyAll, flyToBin, popOut, shred } from "@/lib/motion";
 import FolderIcon from "@/components/folders/FolderIcon";
 import FolderTile from "@/components/folders/FolderTile";
 import FolderMenu, { type MenuAction, type ShareWindow } from "@/components/folders/FolderMenu";
@@ -703,7 +703,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
       run: async () => {
         endSelect();
         const work = store.emptyTrash();
-        await shred(elsFor(trashRef.current, trash.map((t) => t.id)));
+        await emptyAll(elsFor(trashRef.current, trash.map((t) => t.id)));
         setTrash([]);
         setTrashCount(0);
         try {
