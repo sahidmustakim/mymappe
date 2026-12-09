@@ -36,6 +36,23 @@ function toneOf(f: Found | null): Tone {
 }
 
 /** The QR scanner: reads on the device, then says what the code is before anything is opened. */
+/** A picture file as a bitmap; SVG pictures go through an image element first. */
+async function bitmapOf(file: File): Promise<ImageBitmap> {
+  try {
+    return await createImageBitmap(file);
+  } catch {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      return await createImageBitmap(img, { resizeWidth: Math.max(600, img.naturalWidth || 600), resizeQuality: "high" });
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+}
+
 export default function QrScanner({ store, onClose, onShares, say }: Props) {
   const video = useRef<HTMLVideoElement>(null);
   const photo = useRef<HTMLInputElement>(null);
@@ -135,7 +152,7 @@ export default function QrScanner({ store, onClose, onShares, say }: Props) {
   const fromPhoto = async (file: File | undefined) => {
     if (!file) return;
     try {
-      const bmp = await createImageBitmap(file);
+      const bmp = await bitmapOf(file);
       const text = await readCode(bmp, true);
       if (text) {
         setStill(bmp);
@@ -169,7 +186,7 @@ export default function QrScanner({ store, onClose, onShares, say }: Props) {
   const tone = toneOf(found);
 
   return (
-    <div className={`qs ${tone}${found ? " locked" : ""}${reducedMotion() ? " still" : ""}`} role="dialog" aria-modal="true" aria-label="Scan a QR code">
+    <div className={`qs ${tone}${found ? " locked" : ""}${still ? " photo" : ""}${reducedMotion() ? " still" : ""}`} role="dialog" aria-modal="true" aria-label="Scan a QR code">
       <video ref={video} className="qs-video" playsInline muted aria-hidden />
       <div className="qs-shade" aria-hidden />
 

@@ -33,23 +33,65 @@ function pixels(src: CanvasImageSource, w: number, h: number, max: number) {
   return ctx.getImageData(0, 0, cw, ch);
 }
 
+/**
+ * A picture laid on white with a white border: codes saved from the web often have a see-through
+ * background (read as black) or no quiet zone around them, and small ones are scaled up.
+ */
+function onWhite(src: ImageBitmap) {
+  const long = Math.max(src.width, src.height);
+  const k = Math.min(1600 / long, Math.max(1, 640 / long));
+  const cw = Math.round(src.width * k);
+  const ch = Math.round(src.height * k);
+  const pad = Math.round(Math.max(cw, ch) * 0.08);
+  const c = document.createElement("canvas");
+  c.width = cw + pad * 2;
+  c.height = ch + pad * 2;
+  const ctx = c.getContext("2d", { willReadFrequently: true })!;
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.imageSmoothingEnabled = k <= 1;
+  ctx.drawImage(src, pad, pad, cw, ch);
+  return { c, ctx };
+}
+
 /** The text of the first QR code in a video frame or picture, or null. */
 export async function readCode(src: HTMLVideoElement | ImageBitmap, thorough = false): Promise<string | null> {
   const w = src instanceof HTMLVideoElement ? src.videoWidth : src.width;
   const h = src instanceof HTMLVideoElement ? src.videoHeight : src.height;
   if (!w || !h) return null;
   const det = await nativeDetector();
+  if (src instanceof HTMLVideoElement) {
+    if (det) {
+      try {
+        return (await det.detect(src))[0]?.rawValue || null;
+      } catch {
+        /* fall back to jsQR */
+      }
+    }
+    const { default: jsQR } = await import("jsqr");
+    const img = pixels(src, w, h, 720);
+    return jsQR(img.data, img.width, img.height, { inversionAttempts: "dontInvert" })?.data || null;
+  }
+
+  // A picture: try it as it is, then laid on white.
   if (det) {
     try {
-      const found = await det.detect(src);
-      if (found[0]?.rawValue) return found[0].rawValue;
-      if (!thorough) return null;
+      const found = (await det.detect(src))[0]?.rawValue;
+      if (found) return found;
+    } catch {
+      /* try the copy on white */
+    }
+  }
+  const { c, ctx } = onWhite(src);
+  if (det) {
+    try {
+      const found = (await det.detect(c))[0]?.rawValue;
+      if (found) return found;
     } catch {
       /* fall back to jsQR */
     }
   }
   const { default: jsQR } = await import("jsqr");
-  const img = pixels(src, w, h, thorough ? 1600 : 720);
-  const code = jsQR(img.data, img.width, img.height, { inversionAttempts: thorough ? "attemptBoth" : "dontInvert" });
-  return code?.data || null;
+  const img = ctx.getImageData(0, 0, c.width, c.height);
+  return jsQR(img.data, img.width, img.height, { inversionAttempts: thorough ? "attemptBoth" : "dontInvert" })?.data || null;
 }

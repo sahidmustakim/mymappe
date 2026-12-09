@@ -48,13 +48,13 @@ test.describe("the scanner in the app", () => {
     await expect(page.getByText("Demo mode", { exact: true })).toBeVisible();
   });
 
-  async function scanPicture(page: Page, text: string) {
+  async function scanPicture(page: Page, text: string, opts: QRCode.QRCodeToBufferOptions = { width: 480, margin: 4 }) {
     const scanner = page.getByRole("dialog", { name: "Scan a QR code" });
     if (!(await scanner.isVisible())) await page.getByRole("button", { name: "Scan a QR code" }).click();
     await expect(scanner).toBeVisible();
     const chooser = page.waitForEvent("filechooser");
     await scanner.getByRole("button", { name: "From a photo" }).click();
-    await (await chooser).setFiles({ name: "code.png", mimeType: "image/png", buffer: await QRCode.toBuffer(text, { width: 480, margin: 4 }) });
+    await (await chooser).setFiles({ name: "code.png", mimeType: "image/png", buffer: await QRCode.toBuffer(text, opts) });
     return scanner.getByRole("region", { name: "What the code holds" });
   }
 
@@ -106,5 +106,13 @@ test.describe("the scanner in the app", () => {
     const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
     await (await chooser).setFiles({ name: "blank.png", mimeType: "image/png", buffer: png });
     await expect(page.locator('.toast[data-on="true"]')).toContainText("No QR code found");
+  });
+
+  test("codes saved from the web read too: see-through background, no border, small", async ({ page }) => {
+    const clear = await scanPicture(page, "https://example.com/menu", { width: 300, margin: 0, color: { dark: "#000000ff", light: "#00000000" } });
+    await expect(clear).toContainText("example.com");
+    await clear.getByRole("button", { name: "Scan another" }).click();
+    const tiny = await scanPicture(page, "https://example.com/menu", { width: 110, margin: 0 });
+    await expect(tiny).toContainText("example.com");
   });
 });
