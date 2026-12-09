@@ -24,6 +24,7 @@ Every copy is separate: your copy, your Google Drive, your database, your keys. 
 | F-9 | Upload a whole folder with its subfolders. The same structure is created in Drive. Uploading on the home screen asks which folder the files go into. |
 | F-10 | Select many files at once (long-press, Select all, Cmd/Ctrl or Shift-click) and move, download or delete them together. |
 | F-11 | Deleted files and folders go to the Trash for 30 days. They can be restored or deleted for good, which frees the space in Google Drive. |
+| F-13 | A profile keeps phone numbers from any country, IDs, insurance, bank, education and work, each with an optional scan in Drive. Documents with an expiry date are shown on Home from 90 days before they expire. The public profile card shows only what its switches allow. |
 | F-12 | Any file, folder or the profile card can be shared as a link, a QR code and a downloadable card. Links can expire, need a 6 digit PIN, be frozen with a message and unfrozen, or be turned off for good. |
 
 ### 1.2 Quality and security requirements
@@ -37,6 +38,7 @@ Every copy is separate: your copy, your Google Drive, your database, your keys. 
 | S-5 | No secrets in the repository. All keys live in environment variables. |
 | S-6 | Strict security headers on every page (CSP, HSTS, no framing). |
 | S-7 | Files are streamed through Mappe's server after a session check. The browser never gets Drive file ids or links, and only safe types are shown inline (PDF, common images, video, audio; text as plain text); anything else is downloaded. Only Mappe itself may frame a file. |
+| S-9 | Profile items are encrypted with AES-256-GCM. Hidden numbers reach the browser only when the owner asks for them, and contact details on a profile card are never part of the page. |
 | S-8 | Share links show visitors only what was shared and only the public name the owner chose. Every request checks expiry, freeze, PIN and that the item is not in the Trash. PINs are hashed (PBKDF2) and lock after five wrong tries. |
 | P-1 | Files go straight from the browser to Google Drive, so large files never pass through the server. |
 
@@ -139,7 +141,7 @@ Go to **Audience** > **Publish app** > **Confirm**. The status becomes "In produ
 
 ## 4. Create the database (5 minutes)
 
-Mappe uses Postgres for folder names, file lists and the encrypted Google token. Your files never go into the database.
+Mappe uses Postgres for folder names, file lists, share cards, your encrypted profile and the encrypted Google token. Your files never go into the database.
 
 **Option A, from Vercel (easiest, do this during section 5):** in your Vercel project open **Storage** > **Create Database** > **Neon**, choose region **Frankfurt** (or the one nearest to you), plan **Free**, switch **Managed Better Auth off**, then connect it to your project with the prefix `DATABASE`. Vercel adds `DATABASE_URL` for you.
 

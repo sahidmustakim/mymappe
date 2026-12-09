@@ -2,6 +2,7 @@ import type { FileItem, Folder, FolderContents, TrashItem } from "@/lib/folders"
 import { scanToPdf } from "@/lib/scan";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, formatBytes, mimeOf } from "@/lib/uploads";
 import type { Profile, Share } from "@/lib/shares";
+import type { ProfileItem } from "@/lib/profile";
 import type { FolderStore, UploadResult } from "./types";
 
 export class StoreError extends Error {}
@@ -142,6 +143,19 @@ export function createDriveStore(): FolderStore {
     },
     async saveProfile(profile) {
       return (await api<{ profile: Profile }>("/api/profile", { method: "PUT", body: JSON.stringify(profile) })).profile;
+    },
+    async listProfileItems() {
+      return (await api<{ items: ProfileItem[] }>("/api/profile/items")).items;
+    },
+    async saveProfileItem(input, id) {
+      const path = id ? `/api/profile/items/${id}` : "/api/profile/items";
+      return (await api<{ item: ProfileItem }>(path, { method: id ? "PUT" : "POST", body: JSON.stringify(input) })).item;
+    },
+    async deleteProfileItem(id) {
+      await api(`/api/profile/items/${id}`, { method: "DELETE" });
+    },
+    async revealProfileItem(id) {
+      return (await api<{ secret: string }>(`/api/profile/items/${id}/reveal`, { method: "POST" })).secret;
     },
   };
 }

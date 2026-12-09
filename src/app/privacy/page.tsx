@@ -29,6 +29,9 @@ export default function Privacy() {
         <li>
           <b>Your Google access key</b> is encrypted with AES-256-GCM before it is saved, so it is unreadable without the app&apos;s secret key.
         </li>
+        <li>
+          <b>Your profile</b> (phone numbers, IDs, insurance, bank, education and work) is encrypted with AES-256-GCM before it is saved. Hidden numbers are only sent to your browser when you tap to show them.
+        </li>
         <li>The app runs on Vercel in Frankfurt, Germany.</li>
       </ul>
 

@@ -19,7 +19,7 @@ import { createDemoStore } from "@/lib/storage/demo-store";
 import { createDriveStore } from "@/lib/storage/drive-store";
 import type { FolderStore } from "@/lib/storage/types";
 import { cleanFileName, formatBytes } from "@/lib/uploads";
-import { DownloadIcon, LinkIcon, HomeIcon, MoveIcon, PlusIcon, RestoreIcon, SearchIcon, SortIcon, TrashIcon, UploadIcon, UserIcon } from "@/components/icons";
+import { DownloadIcon, LinkIcon, HomeIcon, MoveIcon, PlusIcon, RestoreIcon, SearchIcon, SortIcon, TrashIcon, UploadIcon, UserIcon, ChevronRightIcon } from "@/components/icons";
 import ConfirmSheet from "@/components/files/ConfirmSheet";
 import SelectBar from "@/components/files/SelectBar";
 import TrashView from "@/components/files/TrashView";
@@ -29,6 +29,8 @@ import FolderTile from "@/components/folders/FolderTile";
 import FolderMenu, { type MenuAction } from "@/components/folders/FolderMenu";
 import ShareSheet, { type ShareTarget } from "@/components/share/ShareSheet";
 import SharesView from "@/components/share/SharesView";
+import ProfileView, { useToday, type ProfilePage } from "@/components/profile/ProfileView";
+import { daysUntil, dueSoon, expiryText, itemTitle, niceDate, sectionOf, type ProfileItem } from "@/lib/profile";
 import { shareState, type Profile, type Share } from "@/lib/shares";
 import NameField from "@/components/folders/NameField";
 import PinnedShelf from "@/components/folders/PinnedShelf";
@@ -50,7 +52,11 @@ const folderFromUrl = () => {
 };
 const viewInUrl = () => {
   const v = new URLSearchParams(window.location.search).get("view");
-  return v === "trash" || v === "shares" ? v : null;
+  return v === "trash" || v === "shares" || v === "profile" ? v : null;
+};
+const profilePageFromUrl = (): ProfilePage => {
+  const s = new URLSearchParams(window.location.search).get("s");
+  return s === "card" || (s && sectionOf(s)) ? (s as ProfilePage) : null;
 };
 const trashInUrl = () => viewInUrl() === "trash";
 
@@ -105,6 +111,11 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
   const [sharesOpen, setSharesOpen] = useState(false);
   const [shares, setShares] = useState<Share[] | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
+  /* v0.6: the private profile. Loaded with the home screen for expiry reminders. */
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [profilePage, setProfilePage] = useState<ProfilePage>(null);
+  const [items, setItems] = useState<ProfileItem[] | null>(null);
+  const today = useToday();
   const [shareSheet, setShareSheet] = useState<{ target: ShareTarget; existing: Share | null } | null>(null);
   const [confirm, setConfirm] = useState<{ title: string; body: string; action: string; run: () => void } | null>(null);
   const filesRef = useRef<HTMLDivElement>(null);
@@ -154,6 +165,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
       });
     if (mode === "drive") loadUsage();
     store?.listTrash().then((t) => setTrashCount(t.length), () => {});
+    store?.listProfileItems().then(setItems, () => {});
     if ("chrome" in window) document.documentElement.classList.add("lgx");
   }, [store, mode, user, loadUsage]);
 
@@ -177,6 +189,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
     setChecked(new Set());
     setTrashOpen(false);
     setSharesOpen(false);
+    setProfileOpen(false);
     if (openRef.current !== id) setView(null);
     openRef.current = id;
     setOpenId(id);
@@ -205,6 +218,18 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
     [go, store],
   );
 
+  const goProfile = useCallback(
+    (page: ProfilePage = null, push = true) => {
+      go(null, false);
+      setProfileOpen(true);
+      setProfilePage(page);
+      if (push) window.history.pushState(null, "", page ? `/app?view=profile&s=${page}` : "/app?view=profile");
+      store?.listProfileItems().then(setItems, () => setItems((cur) => cur ?? []));
+      store?.getProfile().then(setProfile, () => {});
+    },
+    [go, store],
+  );
+
   const goTrash = useCallback(
     (push = true) => {
       go(null, false);
@@ -219,14 +244,21 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
   useEffect(() => {
     // Opening a link to a folder (or reloading inside one): show it once the page is ready.
     const fromUrl = folderFromUrl();
-    const t = fromUrl || viewInUrl() ? window.setTimeout(() => (fromUrl ? go(fromUrl, false) : viewInUrl() === "trash" ? goTrash(false) : goShares(false)), 0) : 0;
-    const pop = () => (viewInUrl() === "trash" ? goTrash(false) : viewInUrl() === "shares" ? goShares(false) : go(folderFromUrl(), false));
+    const byUrl = () => {
+      const v = viewInUrl();
+      if (v === "trash") goTrash(false);
+      else if (v === "shares") goShares(false);
+      else if (v === "profile") goProfile(profilePageFromUrl(), false);
+      else go(folderFromUrl(), false);
+    };
+    const t = fromUrl || viewInUrl() ? window.setTimeout(byUrl, 0) : 0;
+    const pop = byUrl;
     window.addEventListener("popstate", pop);
     return () => {
       window.clearTimeout(t);
       window.removeEventListener("popstate", pop);
     };
-  }, [go, goTrash, goShares]);
+  }, [go, goTrash, goShares, goProfile]);
 
   useEffect(() => {
     if (!openId || !store) return;
@@ -956,7 +988,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
         <nav className="nav" aria-label="Main">
           <a
             href="/app"
-            aria-current={openId || trashOpen || sharesOpen ? undefined : "page"}
+            aria-current={openId || trashOpen || sharesOpen || profileOpen ? undefined : "page"}
             onClick={(e) => {
               e.preventDefault();
               go(null);
@@ -983,6 +1015,16 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
             }}
           >
             Shares
+          </a>
+          <a
+            href="/app?view=profile"
+            aria-current={profileOpen ? "page" : undefined}
+            onClick={(e) => {
+              e.preventDefault();
+              goProfile();
+            }}
+          >
+            Profile
           </a>
         </nav>
         <label className="search">
@@ -1031,20 +1073,35 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
         />
       )}
 
-      {sharesOpen && store ? (
+      {profileOpen && store ? (
+        <ProfileView
+          store={store}
+          user={user ?? null}
+          items={items}
+          profile={profile}
+          page={profilePage}
+          onPage={(pg) => goProfile(pg)}
+          onItems={(fn) => setItems((cur) => fn(cur ?? []))}
+          onSaveProfile={async (p) => {
+            try {
+              setProfile(await store.saveProfile(p));
+              say("Card saved");
+            } catch (e) {
+              say(e instanceof Error ? e.message : "Could not save the card");
+            }
+          }}
+          onShareCard={() => void openShare({ kind: "profile", id: null, name: profile?.name || user?.name || "My profile", color: profile?.color ?? "#3D7BFA" })}
+          onBack={() => go(null)}
+          onAccount={() => setAccount(true)}
+          say={say}
+        />
+      ) : sharesOpen && store ? (
         <SharesView
           shares={shares}
           profile={profile}
           onBack={() => go(null)}
           onOpen={openExistingShare}
-          onSaveProfile={async (p) => {
-            try {
-              setProfile(await store.saveProfile(p));
-              say("Profile saved");
-            } catch (e) {
-              say(e instanceof Error ? e.message : "Could not save the profile");
-            }
-          }}
+          onEditProfile={() => goProfile("card")}
           onProfileCard={() => void openShare({ kind: "profile", id: null, name: profile?.name || user?.name || "My profile", color: profile?.color ?? "#3D7BFA" })}
         />
       ) : trashOpen && store ? (
@@ -1106,6 +1163,26 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
               </div>
             )}
           </section>
+
+          {dueSoon(items ?? [], today).map((d) => (
+            <button key={d.id} type="button" className={`pf-due home${daysUntil(d.expires!, today) < 0 ? " over" : ""}`} onClick={() => goProfile(d.section)}>
+              <span className="pf-dueic" aria-hidden>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 7v5l3 2" />
+                </svg>
+              </span>
+              <span>
+                <b>
+                  {itemTitle(d)} {daysUntil(d.expires!, today) < 0 ? "has expired" : "expires soon"}
+                </b>
+                <small>
+                  {niceDate(d.expires!)} · {expiryText(d.expires!, today)}
+                </small>
+              </span>
+              <ChevronRightIcon />
+            </button>
+          ))}
 
           <div className="sh">
             <h2>Pinned</h2>
@@ -1231,7 +1308,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
         />
       ) : (
       <nav className="dock glass" aria-label="App">
-        <button type="button" aria-label="Home" aria-current={openId || trashOpen || sharesOpen ? undefined : "page"} onClick={() => go(null)}>
+        <button type="button" aria-label="Home" aria-current={openId || trashOpen || sharesOpen || profileOpen ? undefined : "page"} onClick={() => go(null)}>
           <HomeIcon />
         </button>
         <button type="button" aria-label={trashCount ? `Trash, ${trashCount} items` : "Trash"} aria-current={trashOpen ? "page" : undefined} onClick={() => goTrash()}>
@@ -1244,7 +1321,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
         <button type="button" aria-label="Shares" aria-current={sharesOpen ? "page" : undefined} onClick={() => goShares()}>
           <LinkIcon />
         </button>
-        <button type="button" aria-label="Account" onClick={() => setAccount((a) => !a)}>
+        <button type="button" aria-label="Profile" aria-current={profileOpen ? "page" : undefined} onClick={() => goProfile()}>
           <UserIcon />
         </button>
       </nav>

@@ -3,6 +3,7 @@ import { db } from "./db";
 import { randomToken } from "./crypto";
 import type { FileItem } from "@/lib/folders";
 import {
+  DEFAULT_SHOW,
   EMPTY_PROFILE,
   expiresFrom,
   shareState,
@@ -162,17 +163,18 @@ export async function revokeShare(userId: string, id: string, forever: boolean):
 
 export async function getProfile(userId: string): Promise<Profile> {
   const sql = await db();
-  const [r] = (await sql`select name, headline, links, color from profiles where user_id = ${userId}`) as Profile[];
-  return r ? { name: r.name, headline: r.headline, links: Array.isArray(r.links) ? r.links : [], color: r.color } : EMPTY_PROFILE;
+  const [r] = (await sql`select name, headline, links, color, email, show from profiles where user_id = ${userId}`) as (Profile & { show: Partial<Profile["show"]> })[];
+  if (!r) return EMPTY_PROFILE;
+  return { name: r.name, headline: r.headline, links: Array.isArray(r.links) ? r.links : [], color: r.color, email: r.email ?? "", show: { ...DEFAULT_SHOW, ...r.show } };
 }
 
 export async function saveProfile(userId: string, p: Profile): Promise<Profile> {
   const sql = await db();
   await sql`
-    insert into profiles (user_id, name, headline, links, color, updated_at)
-    values (${userId}, ${p.name}, ${p.headline}, ${JSON.stringify(p.links)}::jsonb, ${p.color}, now())
+    insert into profiles (user_id, name, headline, links, color, email, show, updated_at)
+    values (${userId}, ${p.name}, ${p.headline}, ${JSON.stringify(p.links)}::jsonb, ${p.color}, ${p.email}, ${JSON.stringify(p.show)}::jsonb, now())
     on conflict (user_id) do update set name = excluded.name, headline = excluded.headline,
-      links = excluded.links, color = excluded.color, updated_at = now()`;
+      links = excluded.links, color = excluded.color, email = excluded.email, show = excluded.show, updated_at = now()`;
   return p;
 }
 

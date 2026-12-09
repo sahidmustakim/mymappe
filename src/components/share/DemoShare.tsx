@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
-import { demoProfile, demoShares, saveDemoShares } from "@/lib/storage/demo-store";
+import { demoItems, demoProfile, demoShares, saveDemoShares } from "@/lib/storage/demo-store";
+import { countryOf } from "@/lib/profile";
 import { shareState } from "@/lib/shares";
 import Countdown from "./Countdown";
 import PinPad from "./PinPad";
@@ -62,7 +63,7 @@ export default function DemoShare({ slug }: { slug: string }) {
   if (share.kind === "profile")
     return (
       <PublicShell color={share.color}>
-        <ProfileShare share={share} profile={demoProfile()} />
+        <ProfileShare share={share} profile={demoProfile()} contact={demoContact()} />
       </PublicShell>
     );
   return (
@@ -86,4 +87,16 @@ export default function DemoShare({ slug }: { slug: string }) {
       </section>
     </PublicShell>
   );
+}
+
+/** In the demo everything is in this browser, so the buttons can link straight to WhatsApp and mail. */
+function demoContact() {
+  const p = demoProfile();
+  const phones = demoItems().filter((i) => i.section === "phones" && i.fields.whatsapp === "yes");
+  const ph = phones.find((i) => i.fields.main === "yes") ?? phones[0];
+  const c = ph && countryOf(ph.fields.country);
+  return {
+    whatsapp: p.show.whatsapp && c ? `https://wa.me/${c.dial}${ph.fields.number}` : null,
+    email: p.show.email && p.email ? `mailto:${p.email}` : null,
+  };
 }

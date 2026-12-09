@@ -21,6 +21,8 @@ Mappe holds personal documents, so security is part of the design, not an add-on
 - Secrets come from environment variables only. `.env*` files are git-ignored, except `.env.example`.
 - Share links use random 96-bit tokens. Expiry, freeze, PIN and Turn off are checked on the server for every page and every file request, and a file must really be inside the shared file or folder (and not in the Trash, nor inside a folder in the Trash).
 - Share PINs are exactly 6 digits and are never shown or hinted at, not even one digit. They are stored as PBKDF2-SHA256 hashes (210,000 rounds). Five wrong tries lock the link for 15 minutes. The right PIN gives a sealed cookie for that one link, valid 12 hours, which stops working when the PIN changes.
+- Profile items (phones, IDs, insurance, bank, education, work) are each sealed with AES-256-GCM as one JSON value; only the section name is stored in plain text. Lists send hidden numbers masked; the full number comes only from `POST /api/profile/items/:id/reveal`, which needs the session and a same-site Origin and is never cached. The browser hides it again after 30 seconds.
+- The WhatsApp and Email buttons on a profile card point to `/s/:slug/contact/:via`, which checks the card (live, not frozen, PIN given, switch on) and only then redirects. The number and address are never in the page.
 - Visitors see only the public name the owner typed on the card, never the owner's email or Drive details. Downloads are off unless the owner turns them on. Shared pages send `noindex`.
 - Viewers of a share link never receive a Drive link or file id; the server streams the file.
 - AI agents are read-only. Any action that changes or shares data needs the owner's confirmation.

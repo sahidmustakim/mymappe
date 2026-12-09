@@ -6,6 +6,8 @@ import { countView, findPublic, isUnlocked, ownerProfile, publicFile, publicFold
 import { FileShare, FolderShare, ProfileShare, PublicShell, Unavailable, plainTitle } from "@/components/share/PublicViews";
 import PinPad from "@/components/share/PinPad";
 import DemoShare from "@/components/share/DemoShare";
+import { whatsappNumber } from "@/lib/server/profile";
+import type { Share } from "@/lib/shares";
 
 export const metadata: Metadata = { title: "Shared with you", robots: { index: false, follow: false } };
 
@@ -57,7 +59,7 @@ async function Shared({ params, searchParams }: Pick<PageProps<"/s/[slug]">, "pa
   if (share.kind === "profile")
     return (
       <PublicShell color={share.color}>
-        <ProfileShare share={share} profile={await ownerProfile(row)} />
+        <ProfileCard share={share} row={row} base={base} />
       </PublicShell>
     );
 
@@ -92,5 +94,18 @@ async function Shared({ params, searchParams }: Pick<PageProps<"/s/[slug]">, "pa
     <PublicShell color={share.color}>
       <FolderShare share={share} data={data} base={base} rootName={share.title} />
     </PublicShell>
+  );
+}
+
+/** The profile card, with WhatsApp and Email buttons that go through the server, never printing the number. */
+async function ProfileCard({ share, row, base }: { share: Share; row: Parameters<typeof ownerProfile>[0]; base: string }) {
+  const profile = await ownerProfile(row);
+  const wa = profile.show.whatsapp && (await whatsappNumber(row.user_id));
+  return (
+    <ProfileShare
+      share={share}
+      profile={profile}
+      contact={{ whatsapp: wa ? `${base}/contact/whatsapp` : null, email: profile.show.email && profile.email ? `${base}/contact/email` : null }}
+    />
   );
 }

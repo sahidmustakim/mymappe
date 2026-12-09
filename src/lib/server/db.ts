@@ -76,6 +76,18 @@ const SCHEMA = [
      color text not null default '#3D7BFA',
      updated_at timestamptz not null default now()
    )`,
+  // v0.6: the private profile. Each item is one AES-GCM sealed JSON value; only the section is plain.
+  `alter table profiles add column if not exists email text not null default ''`,
+  `alter table profiles add column if not exists show jsonb not null default '{}'`,
+  `create table if not exists profile_items (
+     id uuid primary key default gen_random_uuid(),
+     user_id uuid not null references users(id) on delete cascade,
+     section text not null,
+     data text not null,
+     created_at timestamptz not null default now(),
+     updated_at timestamptz not null default now()
+   )`,
+  `create index if not exists profile_items_user_idx on profile_items (user_id)`,
 ];
 
 let client: NeonQueryFunction<false, false> | null = null;

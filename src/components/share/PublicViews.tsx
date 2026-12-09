@@ -192,7 +192,7 @@ export function FolderShare({ share, data, base, rootName }: { share: Share; dat
 }
 
 /** The profile card: a Linktree-style page with your name, a line about you and your links. */
-export function ProfileShare({ share, profile }: { share: Share; profile: Profile }) {
+export function ProfileShare({ share, profile, contact }: { share: Share; profile: Profile; contact: { whatsapp: string | null; email: string | null } }) {
   const name = profile.name || share.ownerName || share.title;
   const initials = name
     .split(/\s+/)
@@ -200,16 +200,31 @@ export function ProfileShare({ share, profile }: { share: Share; profile: Profil
     .join("")
     .slice(0, 2)
     .toUpperCase();
+  const links = profile.show.links ? profile.links : [];
   return (
     <section className="pcard glass profile">
       <span className="pav" aria-hidden>
         {initials}
       </span>
       <h1>{name}</h1>
-      {profile.headline && <p className="pmsg">{profile.headline}</p>}
+      {profile.show.headline && profile.headline && <p className="pmsg">{profile.headline}</p>}
       <Note share={share} />
       <ul className="plinks">
-        {profile.links.map((l) => (
+        {contact.whatsapp && (
+          <li>
+            <a className="pwa" href={contact.whatsapp} rel="noopener noreferrer nofollow" target="_blank">
+              Message on WhatsApp
+            </a>
+          </li>
+        )}
+        {contact.email && (
+          <li>
+            <a href={contact.email} rel="nofollow">
+              Email
+            </a>
+          </li>
+        )}
+        {links.map((l) => (
           <li key={l.url}>
             <a href={l.url} target="_blank" rel="noopener noreferrer nofollow">
               {l.label}
@@ -217,7 +232,7 @@ export function ProfileShare({ share, profile }: { share: Share; profile: Profil
           </li>
         ))}
       </ul>
-      {!profile.links.length && <p className="pempty">No links yet.</p>}
+      {!links.length && !contact.whatsapp && !contact.email && <p className="pempty">No links yet.</p>}
     </section>
   );
 }

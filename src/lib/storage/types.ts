@@ -1,5 +1,6 @@
 import type { FileItem, Folder, FolderContents, TrashItem } from "@/lib/folders";
 import type { Profile, Share, ShareInput, SharePatch } from "@/lib/shares";
+import type { ProfileItem, ProfileItemInput } from "@/lib/profile";
 
 export type TrashRef = Pick<TrashItem, "kind" | "id">;
 
@@ -50,4 +51,11 @@ export interface FolderStore {
   revokeShare(id: string, forever?: boolean): Promise<void>;
   getProfile(): Promise<Profile>;
   saveProfile(profile: Profile): Promise<Profile>;
+  /** The private profile: phones, IDs, insurance, bank, education, work. Secrets come masked. */
+  listProfileItems(): Promise<ProfileItem[]>;
+  /** Creates the item, or updates it when id is given. */
+  saveProfileItem(input: ProfileItemInput, id?: string): Promise<ProfileItem>;
+  deleteProfileItem(id: string): Promise<void>;
+  /** The full hidden number, fetched only when you tap the eye. */
+  revealProfileItem(id: string): Promise<string>;
 }
