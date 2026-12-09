@@ -6,6 +6,24 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-09
+
+### Added
+- A Profile for your details, in its own tab (and the person button in the phone dock):
+  - **Phones** from any country: tap a country (Germany, Bangladesh, Austria and the UK are one tap, 44 countries in all), type the number, and Mappe adds the dialling code and drops the first 0. Labels, a WhatsApp mark and one main number.
+  - **IDs, insurance and bank** as cards in a wallet: passport, residence permit, tax ID, health and liability policies, IBAN and more. Numbers stay hidden until you tap the eye and hide again after 30 seconds. Copy with one tap.
+  - **Education and work**, with dates.
+  - Attach a scan or photo to any item. It is saved in your Drive in a folder for that section (photos become a compact PDF).
+- Expiry reminders: documents with an expiry date show a reminder on Home and in Profile from 90 days before they run out, and in red once they have.
+- Choose what your public profile card shows: the about line, a WhatsApp button, an Email button and your links. The number and address are never printed on the page: the buttons ask the server only when a visitor taps them, and only while the card is live.
+
+### Changed
+- The profile card's name, about line and links moved from Shares to Profile, next to the switches. Shares links there.
+- Links on the card get "https://" added when it is missing, in demo mode too.
+
+### Security
+- Every profile item is sealed with AES-256-GCM as a whole before it is stored, so the database only knows which section an item belongs to. Hidden numbers are sent to the browser only when you tap the eye, through a same-site POST that is never cached.
+
 ## [0.5.2] - 2026-12-09
 
 ### Added

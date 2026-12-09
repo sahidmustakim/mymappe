@@ -90,9 +90,13 @@ export function expiryLabel(expiresAt: number | null, now = Date.now()) {
 }
 
 export type ProfileLink = { label: string; url: string };
-export type Profile = { name: string; headline: string; links: ProfileLink[]; color: string };
+/** What the public profile card shows. Phone numbers and email are never printed on the page. */
+export type CardShow = { headline: boolean; whatsapp: boolean; email: boolean; links: boolean };
+export type Profile = { name: string; headline: string; links: ProfileLink[]; color: string; email: string; show: CardShow };
 export const MAX_LINKS = 12;
-export const EMPTY_PROFILE: Profile = { name: "", headline: "", links: [], color: "#3D7BFA" };
+export const DEFAULT_SHOW: CardShow = { headline: true, whatsapp: false, email: false, links: true };
+export const EMPTY_PROFILE: Profile = { name: "", headline: "", links: [], color: "#3D7BFA", email: "", show: DEFAULT_SHOW };
+export const isEmail = (v: unknown): v is string => typeof v === "string" && v.length <= 120 && /^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i.test(v);
 
 const clean = (v: unknown, max: number) =>
   typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max) : "";
@@ -181,7 +185,11 @@ export function parseProfile(b: unknown): Profile | null {
     const url = safeUrl((l as ProfileLink)?.url);
     if (label && url) out.push({ label, url });
   }
-  return { name: clean(o.name, 60), headline: clean(o.headline, 140), links: out, color: o.color };
+  const email = clean(o.email, 120);
+  if (email && !isEmail(email)) return null;
+  const s = (o.show && typeof o.show === "object" ? o.show : {}) as Record<string, unknown>;
+  const show: CardShow = { headline: s.headline !== false, whatsapp: s.whatsapp === true, email: s.email === true && !!email, links: s.links !== false };
+  return { name: clean(o.name, 60), headline: clean(o.headline, 140), links: out, color: o.color, email, show };
 }
 
 export const shareUrl = (origin: string, slug: string) => `${origin}/s/${slug}`;

@@ -90,17 +90,20 @@ test("a PIN keeps the link closed until the right PIN is given", async ({ page, 
 });
 
 test("the profile card shows your name and links, and the card downloads as a PNG", async ({ page, context }) => {
+  // Shares points to the card's new home in Profile.
   await page.locator('.nav a[href="/app?view=shares"]').click();
   await expect(page.locator(".fvt h1")).toHaveText("Shares");
-  const editor = page.getByRole("region", { name: "Profile card" });
+  await page.getByRole("region", { name: "Profile card" }).getByRole("button", { name: "Edit in Profile" }).click();
+  await expect(page.locator(".fvt h1")).toHaveText("Public card");
+  const editor = page.getByRole("region", { name: "Card details" });
   await editor.getByLabel("Name").fill("Anna Berg");
   await editor.getByLabel("About you").fill("Nurse in Dresden");
   await editor.getByLabel("Link 1 label").fill("LinkedIn");
-  await editor.getByLabel("Link 1 address").fill("https://www.linkedin.com/in/example");
-  await editor.getByRole("button", { name: "Save profile" }).click();
-  await expect(toast(page)).toContainText("Profile saved");
+  await editor.getByLabel("Link 1 address").fill("www.linkedin.com/in/example");
+  await editor.getByRole("button", { name: "Save card" }).click();
+  await expect(toast(page)).toContainText("Card saved");
 
-  await editor.getByRole("button", { name: "Get link and QR" }).click();
+  await page.getByRole("button", { name: "Get link and QR" }).click();
   const sheet = page.getByRole("dialog", { name: /^Share / });
   await sheet.getByRole("button", { name: "Create link and QR" }).click();
   const url = await sheet.getByLabel("Share link").inputValue();
@@ -114,10 +117,13 @@ test("the profile card shows your name and links, and the card downloads as a PN
   await visitor.goto(url);
   await expect(visitor.getByRole("heading", { name: "Anna Berg" })).toBeVisible();
   await expect(visitor.getByText("Nurse in Dresden")).toBeVisible();
+  // "https://" is added to a link typed without it.
+  await expect(visitor.getByRole("link", { name: "LinkedIn" })).toHaveAttribute("href", "https://www.linkedin.com/in/example");
   await expect(visitor.getByRole("link", { name: "LinkedIn" })).toHaveAttribute("rel", /noopener/);
 
   // The new card is listed with its views.
   await page.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
+  await page.locator('.nav a[href="/app?view=shares"]').click();
   await expect(page.locator(".sitem")).toHaveCount(1);
 });

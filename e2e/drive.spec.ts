@@ -122,6 +122,51 @@ test("shared links: visitors, freeze message, PIN, download off, turn off", asyn
   await visitor.dispose();
 });
 
+test("profile: encrypted items, reveal only for you, contact buttons never print the number", async ({ baseURL }) => {
+  const before = (await (await api.get("/api/profile")).json()).profile;
+  const made: string[] = [];
+  const add = async (data: object) => {
+    const r = await api.post("/api/profile/items", { data });
+    expect(r.status()).toBe(201);
+    const text = await r.text();
+    const item = JSON.parse(text).item as { id: string; secret: string };
+    made.push(item.id);
+    return { item, text };
+  };
+  const visitor = await pwRequest.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+  try {
+    // The number comes back masked, and only the eye (POST, same site) shows it.
+    const { item, text } = await add({ section: "ids", fields: { type: "Passport", country: "BD" }, secret: "E2E0000047", expires: "2031-03-03", remind: true, fileId: null });
+    expect(item.secret).toBe("E2E••••••7");
+    expect(text).not.toContain("E2E0000047");
+    expect(await (await api.get("/api/profile/items")).text()).not.toContain("E2E0000047");
+    expect((await (await api.post(`/api/profile/items/${item.id}/reveal`)).json()).secret).toBe("E2E0000047");
+    expect((await visitor.get("/api/profile/items")).status()).toBe(401);
+    expect((await visitor.post(`/api/profile/items/${item.id}/reveal`, { headers: { origin: baseURL! } })).status()).toBe(401);
+    // Bad input is refused.
+    expect((await api.post("/api/profile/items", { data: { section: "phones", fields: { country: "DE", number: "12" } } })).status()).toBe(400);
+    expect((await api.post("/api/profile/items", { data: { section: "ids", fields: { type: "Spaceship" } } })).status()).toBe(400);
+
+    // A WhatsApp number on the profile card: the button goes through the server, the page never has the number.
+    await add({ section: "phones", fields: { country: "DE", number: "15199990047", label: "Mobile", whatsapp: "yes" }, expires: null, remind: false, fileId: null });
+    await api.put("/api/profile", { data: { ...before, name: "E2E Tester", show: { headline: true, whatsapp: true, email: false, links: true } } });
+    const r = await api.post("/api/shares", { data: { kind: "profile", targetId: null, title: "E2E card", note: null, color: "#3D7BFA", ownerName: null, allowDownload: false, pin: null, expiresIn: "1h" } });
+    const card = (await r.json()).share as { id: string; slug: string };
+    shareIds.push(card.id);
+    const html = await (await visitor.get(`/s/${card.slug}`)).text();
+    expect(html).toContain("Message on WhatsApp");
+    expect(html).not.toContain("15199990047");
+    const go = await visitor.get(`/s/${card.slug}/contact/whatsapp`, { maxRedirects: 0 });
+    expect(go.status()).toBe(303);
+    expect(go.headers().location).toMatch(/^https:\/\/wa\.me\/\d+$/);
+    expect((await visitor.get(`/s/${card.slug}/contact/email`, { maxRedirects: 0 })).status()).toBe(404);
+  } finally {
+    for (const id of made) await api.delete(`/api/profile/items/${id}`);
+    await api.put("/api/profile", { data: before });
+    await visitor.dispose();
+  }
+});
+
 test("trash, restore and delete for good", async ({ page }) => {
   await page.goto(`/app?f=${folderId}`);
   await select(page, ["notes.txt", "photo.png"]);

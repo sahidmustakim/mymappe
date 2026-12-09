@@ -1,6 +1,7 @@
 import { MAX_NAME, STARTER_FOLDERS, safeColor, type FileItem, type Folder, type TrashItem } from "@/lib/folders";
 import { mimeOf } from "@/lib/uploads";
-import { EMPTY_PROFILE, expiresFrom, type Profile, type Share } from "@/lib/shares";
+import { DEFAULT_SHOW, EMPTY_PROFILE, expiresFrom, type Profile, type Share } from "@/lib/shares";
+import { MAX_ITEMS, maskSecret, type ProfileItem } from "@/lib/profile";
 import type { FolderStore } from "./types";
 
 const KEY = "mymappe:demo:folders:v1";
@@ -52,6 +53,13 @@ export function createDemoStore(): FolderStore {
     const fresh = STARTER_FOLDERS.map((f, i) => ({ ...f, id: crypto.randomUUID(), files: 0, starred: false, createdAt: now - (i + 1) * 60_000, parentId: null }));
     write(fresh);
     return fresh;
+  };
+  /** Files that are not in the Trash, for scans attached to profile items. */
+  const liveFiles = () => {
+    const list = all();
+    return new Map(
+      [...files.values()].filter((d) => !d.deletedAt && !gone(list, d.folderId)).map((d) => [d.item.id, { id: d.item.id, name: d.item.name, mime: d.item.mime }]),
+    );
   };
   const byId = (list: DemoFolder[], id: string | null | undefined) => (id ? list.find((x) => x.id === id) : undefined);
   /** True if the folder or one above it is deleted. */
@@ -282,6 +290,40 @@ export function createDemoStore(): FolderStore {
       localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
       return profile;
     },
+    async listProfileItems() {
+      const files = liveFiles();
+      return demoItems().map((i) => masked(i, files));
+    },
+    async saveProfileItem(input, id) {
+      const all = demoItems();
+      if (!id && all.length >= MAX_ITEMS) throw new Error("Your profile is full");
+      const old = id ? all.find((x) => x.id === id) : undefined;
+      if (id && !old) throw new Error("Not found");
+      const files = liveFiles();
+      const item: DemoItem = {
+        id: old?.id ?? crypto.randomUUID(),
+        section: input.section,
+        fields: input.fields,
+        full: input.secret ?? old?.full ?? "",
+        expires: input.expires,
+        remind: input.remind,
+        fileId: input.fileId && files.has(input.fileId) ? input.fileId : null,
+        updatedAt: Date.now(),
+      };
+      let next = old ? all.map((x) => (x.id === id ? item : x)) : [...all, item];
+      if (item.section === "phones" && item.fields.main === "yes")
+        next = next.map((x) => (x.section === "phones" && x.id !== item.id && x.fields.main ? { ...x, fields: { ...x.fields, main: "" } } : x));
+      localStorage.setItem(ITEMS_KEY, JSON.stringify(next));
+      return masked(item, files);
+    },
+    async deleteProfileItem(id) {
+      localStorage.setItem(ITEMS_KEY, JSON.stringify(demoItems().filter((x) => x.id !== id)));
+    },
+    async revealProfileItem(id) {
+      const i = demoItems().find((x) => x.id === id);
+      if (!i) throw new Error("Not found");
+      return i.full;
+    },
   };
 }
 
@@ -290,6 +332,31 @@ export function createDemoStore(): FolderStore {
 export type DemoShare = Share & { pin: string | null };
 const SHARES_KEY = "mappe:demo-shares";
 const PROFILE_KEY = "mappe:demo-profile";
+const ITEMS_KEY = "mappe:demo-profile-items";
+
+type DemoItem = Omit<ProfileItem, "secret" | "hasSecret" | "file"> & { full: string; fileId: string | null };
+export function demoItems(): DemoItem[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(ITEMS_KEY) ?? "[]");
+    return Array.isArray(v) ? (v as DemoItem[]) : [];
+  } catch {
+    return [];
+  }
+}
+function masked(i: DemoItem, files: Map<string, { id: string; name: string; mime: string }>): ProfileItem {
+  const f = i.fileId ? files.get(i.fileId) : undefined;
+  return {
+    id: i.id,
+    section: i.section,
+    fields: i.fields,
+    secret: maskSecret(i.full),
+    hasSecret: !!i.full,
+    expires: i.expires,
+    remind: i.remind,
+    file: f ? { id: f.id, name: f.name, mime: f.mime } : null,
+    updatedAt: i.updatedAt,
+  };
+}
 
 export function demoShares(): DemoShare[] {
   try {
@@ -304,7 +371,8 @@ export function saveDemoShares(list: DemoShare[]) {
 }
 export function demoProfile(): Profile {
   try {
-    return { ...EMPTY_PROFILE, ...(JSON.parse(localStorage.getItem(PROFILE_KEY) ?? "null") as Profile | null) };
+    const p = { ...EMPTY_PROFILE, ...(JSON.parse(localStorage.getItem(PROFILE_KEY) ?? "null") as Profile | null) };
+    return { ...p, show: { ...DEFAULT_SHOW, ...p.show } };
   } catch {
     return EMPTY_PROFILE;
   }
