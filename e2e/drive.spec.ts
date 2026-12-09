@@ -189,7 +189,8 @@ test("smart scan notes: sealed per file, searchable only by you, forgotten on re
   expect(((await (await api.get("/api/search?q=a")).json()) as { files: unknown[] }).files).toEqual([]);
 
   // Nobody else can read or search it.
-  const stranger = await pwRequest.newContext({ baseURL, extraHTTPHeaders: { origin: baseURL! } });
+  // An empty session: otherwise the context takes the saved sign-in from the test config.
+  const stranger = await pwRequest.newContext({ baseURL, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { origin: baseURL! } });
   expect((await stranger.get(`/api/files/${file.id}/note`)).status()).toBe(401);
   expect((await stranger.get(`/api/search?q=${word}`)).status()).toBe(401);
   await stranger.dispose();
