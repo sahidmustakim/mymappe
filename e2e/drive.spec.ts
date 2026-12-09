@@ -63,7 +63,8 @@ test("file content is served safely", async ({ baseURL }) => {
   expect(d.headers()["content-disposition"]).toContain("attachment");
 
   // Without the session cookie there is nothing to see.
-  const anon = await pwRequest.newContext({ baseURL });
+  // An empty storage state on purpose: the runner would otherwise hand this context the saved session.
+  const anon = await pwRequest.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
   expect((await anon.get(`/api/files/${txt.id}/content`)).status()).toBe(401);
   await anon.dispose();
 });

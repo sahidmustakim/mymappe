@@ -1,9 +1,9 @@
 import type { CSSProperties, FormEventHandler, ReactNode } from "react";
 import type { FileItem } from "@/lib/folders";
 import { DEFAULT_FREEZE_MESSAGE, expiryLabel, type Profile, type Share } from "@/lib/shares";
-import { fileKind, formatBytes } from "@/lib/uploads";
+import { fileDate, fileKind, formatBytes } from "@/lib/uploads";
 import FolderIcon from "@/components/folders/FolderIcon";
-import { FileGlyph, fileDate } from "@/components/files/FileCard";
+import { FileGlyph } from "@/components/files/FileCard";
 import { DownloadIcon } from "@/components/icons";
 
 /*
