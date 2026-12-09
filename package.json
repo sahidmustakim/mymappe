@@ -1,6 +1,6 @@
 {
   "name": "mymappe",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "scripts": {
     "predev": "node scripts/ocr-assets.mjs",
@@ -17,6 +17,7 @@
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
     "@paddleocr/paddleocr-js": "0.4.2",
+    "jsqr": "1.4.0",
     "next": "16.5.1",
     "qrcode": "^1.5.4",
     "react": "19.3.1",

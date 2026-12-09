@@ -173,3 +173,43 @@ export const ShieldIcon = (p: P) => (
     <path d="M8 11V7a4 4 0 0 1 8 0v4" />
   </svg>
 );
+export const QrIcon = (p: P) => (
+  <svg width="20" height="20" viewBox="0 0 24 24" strokeWidth={1.9} {...base} aria-hidden {...p}>
+    <rect x="4" y="4" width="6" height="6" rx="1.2" />
+    <rect x="14" y="4" width="6" height="6" rx="1.2" />
+    <rect x="4" y="14" width="6" height="6" rx="1.2" />
+    <path d="M14 14h2.5v2.5M20 14v.01M14 20h.01M17 20h3v-3" />
+  </svg>
+);
+export const TorchIcon = (p: P) => (
+  <svg width="20" height="20" viewBox="0 0 24 24" strokeWidth={2} {...base} aria-hidden {...p}>
+    <path d="M8 2h8l-1 6H9L8 2zM9 8v13h6V8M12 12v3" />
+  </svg>
+);
+export const GlobeIcon = (p: P) => (
+  <svg width="22" height="22" viewBox="0 0 24 24" strokeWidth={2} {...base} aria-hidden {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9z" />
+  </svg>
+);
+export const BankIcon = (p: P) => (
+  <svg width="22" height="22" viewBox="0 0 24 24" strokeWidth={2} {...base} aria-hidden {...p}>
+    <path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18" />
+  </svg>
+);
+export const WifiIcon = (p: P) => (
+  <svg width="22" height="22" viewBox="0 0 24 24" strokeWidth={2} {...base} aria-hidden {...p}>
+    <path d="M2 9a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16a5 5 0 0 1 6 0M12 19.5v.01" />
+  </svg>
+);
+export const TextIcon = (p: P) => (
+  <svg width="22" height="22" viewBox="0 0 24 24" strokeWidth={2} {...base} aria-hidden {...p}>
+    <path d="M5 6h14M5 11h14M5 16h9" />
+  </svg>
+);
+export const LockIcon = (p: P) => (
+  <svg width="16" height="16" viewBox="0 0 24 24" strokeWidth={2} {...base} aria-hidden {...p}>
+    <rect x="4" y="11" width="16" height="10" rx="2" />
+    <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+  </svg>
+);

@@ -1,5 +1,5 @@
 import type { FileItem, Folder, FolderContents, TrashItem } from "@/lib/folders";
-import type { Profile, Share, ShareInput, SharePatch } from "@/lib/shares";
+import type { Profile, Share, ShareCheck, ShareInput, SharePatch } from "@/lib/shares";
 import type { ProfileItem, ProfileItemInput } from "@/lib/profile";
 import type { FileNote, FoundFile } from "@/lib/smart/notes";
 
@@ -46,6 +46,8 @@ export interface FolderStore {
   emptyTrash(): Promise<void>;
   /** Share cards: links and QR codes for files, folders and the profile card. */
   listShares(): Promise<Share[]>;
+  /** For the QR scanner: is this share link live, and whose is it? */
+  checkShare(slug: string): Promise<ShareCheck>;
   createShare(input: ShareInput): Promise<Share>;
   updateShare(id: string, patch: SharePatch): Promise<Share>;
   /** Turns the link off for good. forever also removes it from the list. */

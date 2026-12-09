@@ -19,7 +19,7 @@ import { createDemoStore } from "@/lib/storage/demo-store";
 import { createDriveStore } from "@/lib/storage/drive-store";
 import type { FolderStore } from "@/lib/storage/types";
 import { cleanFileName, formatBytes } from "@/lib/uploads";
-import { DownloadIcon, LinkIcon, HomeIcon, MoveIcon, PlusIcon, RestoreIcon, SearchIcon, SortIcon, TrashIcon, UploadIcon, UserIcon, ChevronRightIcon } from "@/components/icons";
+import { DownloadIcon, LinkIcon, HomeIcon, MoveIcon, PlusIcon, RestoreIcon, SearchIcon, SortIcon, TrashIcon, UploadIcon, UserIcon, ChevronRightIcon, QrIcon } from "@/components/icons";
 import ConfirmSheet from "@/components/files/ConfirmSheet";
 import SelectBar from "@/components/files/SelectBar";
 import TrashView from "@/components/files/TrashView";
@@ -37,6 +37,7 @@ import PinnedShelf from "@/components/folders/PinnedShelf";
 import AddSheet, { type AddKind } from "@/components/files/AddSheet";
 import FileViewer from "@/components/files/FileViewer";
 import SmartScan from "@/components/smart/SmartScan";
+import QrScanner from "@/components/qr/QrScanner";
 import { FileGlyph } from "@/components/files/FileCard";
 import { isImage, warmUp } from "@/lib/smart/ocr";
 import type { FoundFile } from "@/lib/smart/notes";
@@ -94,6 +95,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
   const [filter, setFilter] = useState<FolderFilter>("all");
   const [sort, setSort] = useState<FolderSort>("az");
   const [query, setQuery] = useState("");
+  const [qr, setQr] = useState(false);
   /** Files whose name or read text matches the search, with the query they belong to. */
   const [found, setFound] = useState<{ q: string; files: FoundFile[] } | null>(null);
   /** A search result to open once its folder has loaded. */
@@ -888,6 +890,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
     // Start loading the reader while the camera or photo picker is open.
     if (smartOn && (kind === "scan" || kind === "photos")) warmUp();
     if (kind === "new-folder") return startDraft();
+    if (kind === "qr") return setQr(true);
     const input = inputFor(kind).current;
     if (!input) return;
     // A folder upload on the home screen becomes a new folder there.
@@ -1092,6 +1095,9 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
             }}
           />
         </label>
+        <button type="button" className="qbtn" aria-label="Scan a QR code" title="Scan a QR code" onClick={() => setQr(true)}>
+          <QrIcon />
+        </button>
         <button className="pill dark" type="button" onClick={() => setSheet(true)}>
           <UploadIcon />
           Upload
@@ -1496,6 +1502,18 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
             } catch {
               say("Could not open this photo");
             }
+          }}
+          say={say}
+        />
+      )}
+
+      {qr && store && (
+        <QrScanner
+          store={store}
+          onClose={() => setQr(false)}
+          onShares={() => {
+            setQr(false);
+            goShares();
           }}
           say={say}
         />
