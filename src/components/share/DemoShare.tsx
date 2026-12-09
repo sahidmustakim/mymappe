@@ -1,0 +1,87 @@
+"use client";
+
+import { useState, useSyncExternalStore } from "react";
+import { demoProfile, demoShares, saveDemoShares } from "@/lib/storage/demo-store";
+import { shareState } from "@/lib/shares";
+import { PinGate, ProfileShare, PublicShell, Unavailable } from "./PublicViews";
+
+const subscribe = (fn: () => void) => {
+  window.addEventListener("storage", fn);
+  return () => window.removeEventListener("storage", fn);
+};
+
+/**
+ * The share page in demo mode. Demo shares live in the browser that made them, so this page works there only.
+ * Frozen, expired, PIN and the profile card behave like the real thing; files themselves stay in the demo.
+ */
+export default function DemoShare({ slug }: { slug: string }) {
+  const raw = useSyncExternalStore(subscribe, () => localStorage.getItem("mappe:demo-shares"), () => undefined);
+  const [unlocked, setUnlocked] = useState(false);
+  const [wrong, setWrong] = useState(false);
+  const [counted, setCounted] = useState(false);
+
+  if (raw === undefined) return <main className="pub"><p className="mono pwait">Opening…</p></main>;
+  const share = demoShares().find((s) => s.slug === slug);
+  const state = share ? shareState(share) : "revoked";
+  if (!share || state === "revoked")
+    return (
+      <PublicShell color="#6b7280">
+        <Unavailable kind="missing" />
+      </PublicShell>
+    );
+  if (state === "frozen" || state === "expired")
+    return (
+      <PublicShell color={share.color}>
+        <Unavailable kind={state} share={share} />
+      </PublicShell>
+    );
+  if (share.pin && !unlocked)
+    return (
+      <PublicShell color={share.color}>
+        <PinGate
+          title={share.title}
+          owner={share.ownerName}
+          error={wrong ? "wrong" : undefined}
+          onSubmit={(e) => {
+            e.preventDefault();
+            const pin = new FormData(e.currentTarget).get("pin");
+            if (pin === share.pin) setUnlocked(true);
+            else setWrong(true);
+          }}
+        />
+      </PublicShell>
+    );
+
+  if (!counted) {
+    // Count once per visit, after the page is shown.
+    queueMicrotask(() => {
+      const all = demoShares();
+      const s = all.find((x) => x.id === share.id);
+      if (s) s.views += 1;
+      saveDemoShares(all);
+    });
+    setCounted(true);
+  }
+
+  if (share.kind === "profile")
+    return (
+      <PublicShell color={share.color}>
+        <ProfileShare share={share} profile={demoProfile()} />
+      </PublicShell>
+    );
+  return (
+    <PublicShell color={share.color}>
+      <section className="pcard glass wide">
+        <header className="phead">
+          <div>
+            <h1>{share.title}</h1>
+            <p className="mono">{share.kind === "folder" ? "Shared folder" : "Shared file"}</p>
+          </div>
+          {share.ownerName && <span className="pown">Shared by {share.ownerName}</span>}
+        </header>
+        {share.note && <p className="pnote">{share.note}</p>}
+        <p className="pempty">This is a demo link. In your own copy of Mappe, the {share.kind} opens right here.</p>
+      </section>
+    </PublicShell>
+  );
+}

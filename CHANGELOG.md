@@ -6,6 +6,20 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-09
+
+### Added
+- Share any file or folder as a link and a QR code: "Share link and QR…" in the file and folder menus. Visitors can view; downloading is off unless you turn it on.
+- Share cards: every link comes as a bank-card style card in the folder's colour with its QR code. Download it as a PNG (85.6 x 54 mm at 300 DPI), copy the link, or use your phone's share menu.
+- Freeze: pause a link and its QR at any time. Visitors see "This link is paused right now. Try again in a few hours." or your own message. Unfreeze and the same link and QR work again.
+- Expiry (1 hour, 24 hours, 7 days, 30 days or never), an optional 4 to 6 digit PIN, and Turn off for good.
+- Profile card: a public page with your name, a line about you and up to 12 links, like a digital business card, shared the same way.
+- A Shares screen (top bar and dock) lists every card with its state and views, and holds the profile card editor.
+
+### Security
+- Visitors only ever see the public name you choose, never your email. Every page and file request checks the link again: frozen, expired, turned off, PIN, and that the file really is inside what was shared. A file or folder in the Trash (or inside a folder in the Trash) stops working for visitors at once.
+- PINs are stored as PBKDF2 hashes; five wrong tries lock the link for 15 minutes. Shared pages are never indexed by search engines.
+
 ## [0.4.1] - 2026-12-09
 
 ### Added

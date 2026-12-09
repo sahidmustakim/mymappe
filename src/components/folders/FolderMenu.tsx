@@ -4,14 +4,6 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { FOLDER_COLORS, type Folder } from "@/lib/folders";
 
 export type MenuAction = "open" | "rename" | "star" | "pin" | "important" | "delete";
-export type ShareWindow = { key: string; label: string };
-
-export const SHARE_WINDOWS: ShareWindow[] = [
-  { key: "1h", label: "1 h" },
-  { key: "24h", label: "24 h" },
-  { key: "7d", label: "7 days" },
-  { key: "30d", label: "30 days" },
-];
 
 type Props = {
   folder: Folder;
@@ -19,7 +11,8 @@ type Props = {
   y: number;
   onAction: (a: MenuAction) => void;
   onColor: (hex: string) => void;
-  onShare: (w: ShareWindow) => void;
+  /** Opens the share sheet: link, QR card, freeze. */
+  onShare: () => void;
   onClose: () => void;
   /** Pin, star and important only apply to folders on the home screen. */
   nested?: boolean;
@@ -98,14 +91,10 @@ export default function FolderMenu({ folder: f, x, y, onAction, onColor, onShare
           />
         ))}
       </div>
-      <div className="ml">Copy share link, expires in</div>
-      <div className="chips">
-        {SHARE_WINDOWS.map((w) => (
-          <button key={w.key} type="button" onClick={() => onShare(w)}>
-            {w.label.replace(" days", "d")}
-          </button>
-        ))}
-      </div>
+      <hr />
+      <button role="menuitem" onClick={onShare}>
+        Share link and QR…
+      </button>
       <hr />
       <button role="menuitem" className="del" onClick={() => onAction("delete")}>
         Delete folder<kbd>⌫</kbd>

@@ -1,0 +1,95 @@
+import type { Metadata } from "next";
+import { cookies } from "next/headers";
+import { Suspense } from "react";
+import { isConfigured } from "@/lib/server/config";
+import { countView, findPublic, isUnlocked, ownerProfile, publicFile, publicFolder, fileInShare, unlockCookie } from "@/lib/server/shares";
+import { FileShare, FolderShare, PinGate, ProfileShare, PublicShell, Unavailable } from "@/components/share/PublicViews";
+import DemoShare from "@/components/share/DemoShare";
+
+export const metadata: Metadata = { title: "Shared with you", robots: { index: false, follow: false } };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export default function SharePage({ params, searchParams }: PageProps<"/s/[slug]">) {
+  return (
+    <Suspense fallback={<main className="pub"><p className="mono pwait">Opening…</p></main>}>
+      <Shared params={params} searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function Shared({ params, searchParams }: Pick<PageProps<"/s/[slug]">, "params" | "searchParams">) {
+  const { slug } = await params;
+  const q = await searchParams;
+  const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : undefined);
+  // Without keys there is no server side: demo shares live in the browser that made them.
+  if (!isConfigured()) return <DemoShare slug={slug} />;
+
+  const found = await findPublic(slug);
+  if (!found || found.state === "revoked" || found.state === "missing")
+    return (
+      <PublicShell color="#6b7280">
+        <Unavailable kind="missing" />
+      </PublicShell>
+    );
+  const { row, share, state } = found;
+  if (state === "frozen" || state === "expired")
+    return (
+      <PublicShell color={share.color}>
+        <Unavailable kind={state} share={share} />
+      </PublicShell>
+    );
+
+  if (!(await isUnlocked(row, (await cookies()).get(unlockCookie(row))?.value))) {
+    const err = one(q.pin);
+    return (
+      <PublicShell color={share.color}>
+        <PinGate title={share.title} owner={share.ownerName} action={`/s/${slug}/unlock`} error={err === "wrong" || err === "locked" ? err : undefined} />
+      </PublicShell>
+    );
+  }
+
+  await countView(row.id);
+  const base = `/s/${slug}`;
+  const fileHref = (id: string, dl = false) => `${base}/f/${id}${dl ? "?download=1" : ""}`;
+
+  if (share.kind === "profile")
+    return (
+      <PublicShell color={share.color}>
+        <ProfileShare share={share} profile={await ownerProfile(row)} />
+      </PublicShell>
+    );
+
+  if (share.kind === "file") {
+    const f = await publicFile(row);
+    if (!f) return <PublicShell color="#6b7280"><Unavailable kind="missing" /></PublicShell>;
+    return (
+      <PublicShell color={share.color}>
+        <FileShare share={share} file={f} src={fileHref(f.id)} download={share.allowDownload ? fileHref(f.id, true) : null} />
+      </PublicShell>
+    );
+  }
+
+  // A folder: one file (?v=), a subfolder (?d=), or the shared folder itself.
+  const v = one(q.v);
+  if (v && UUID.test(v)) {
+    const f = await fileInShare(row, v);
+    if (f)
+      return (
+        <PublicShell color={share.color}>
+          <a className="pback" href={base}>
+            ← {share.title}
+          </a>
+          <FileShare share={share} file={f} src={fileHref(f.id)} download={share.allowDownload ? fileHref(f.id, true) : null} />
+        </PublicShell>
+      );
+  }
+  const d = one(q.d);
+  const data = await publicFolder(row, d && UUID.test(d) ? d : row.target_id!);
+  if (!data) return <PublicShell color="#6b7280"><Unavailable kind="missing" /></PublicShell>;
+  return (
+    <PublicShell color={share.color}>
+      <FolderShare share={share} data={data} base={base} rootName={share.title} />
+    </PublicShell>
+  );
+}

@@ -13,6 +13,7 @@ test.describe.configure({ mode: "serial" });
 
 let api: APIRequestContext;
 let folderId = "";
+const shareIds: string[] = [];
 const folderName = `E2E ${new Date().toISOString().slice(0, 16).replace("T", " ")}`;
 
 test.beforeAll(async ({ baseURL }) => {
@@ -23,6 +24,7 @@ test.beforeAll(async ({ baseURL }) => {
 });
 
 test.afterAll(async () => {
+  for (const id of shareIds) await api.delete(`/api/shares/${id}?forever=1`);
   if (!folderId) return;
   await api.delete(`/api/folders/${folderId}`);
   await api.post("/api/trash", { data: { action: "delete", items: [{ kind: "folder", id: folderId }] } });
@@ -64,6 +66,59 @@ test("file content is served safely", async ({ baseURL }) => {
   const anon = await pwRequest.newContext({ baseURL });
   expect((await anon.get(`/api/files/${txt.id}/content`)).status()).toBe(401);
   await anon.dispose();
+});
+
+test("shared links: visitors, freeze message, PIN, download off, turn off", async ({ baseURL }) => {
+  const list = await fileIds();
+  const txt = list.find((f) => f.name === "notes.txt")!;
+  const docx = list.find((f) => f.name === "contract.docx")!;
+  const make = async (data: object) => {
+    const r = await api.post("/api/shares", { data });
+    expect(r.status()).toBe(200);
+    const share = (await r.json()).share as { id: string; slug: string };
+    shareIds.push(share.id);
+    return share;
+  };
+  const base = { kind: "folder", targetId: folderId, title: "E2E share", note: null, color: "#8b6cf6", ownerName: "Tester", allowDownload: false, pin: null, expiresIn: "1h" };
+  const share = await make(base);
+  // A visitor has no Mappe session at all.
+  const visitor = await pwRequest.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+
+  const page = await visitor.get(`/s/${share.slug}`);
+  expect(page.headers()["x-robots-tag"]).toContain("noindex");
+  const html = await page.text();
+  expect(html).toContain("notes.txt");
+
+  // Viewing inline works; downloading is off; files outside the share are refused.
+  const inline = await visitor.get(`/s/${share.slug}/f/${txt.id}`);
+  expect(inline.status()).toBe(200);
+  expect(await inline.text()).toContain("Bring passport");
+  expect((await visitor.get(`/s/${share.slug}/f/${txt.id}?download=1`)).status()).toBe(403);
+  expect((await visitor.get(`/s/${share.slug}/f/${docx.id}`)).status()).toBe(403);
+  expect((await visitor.get(`/s/${share.slug}/f/00000000-0000-4000-8000-000000000000`)).status()).toBe(404);
+
+  // Freeze with a custom message.
+  await api.patch(`/api/shares/${share.id}`, { data: { frozen: true, freezeMessage: "Back tomorrow!" } });
+  const frozen = await (await visitor.get(`/s/${share.slug}`)).text();
+  expect(frozen).toContain("Back tomorrow!");
+  expect(frozen).not.toContain("notes.txt");
+  expect((await visitor.get(`/s/${share.slug}/f/${txt.id}`)).status()).toBe(423);
+  await api.patch(`/api/shares/${share.id}`, { data: { frozen: false } });
+  expect(await (await visitor.get(`/s/${share.slug}`)).text()).toContain("notes.txt");
+
+  // A PIN: closed until the right one, then a cookie for this link only.
+  const locked = await make({ ...base, kind: "file", targetId: txt.id, pin: "4821" });
+  expect(await (await visitor.get(`/s/${locked.slug}`)).text()).toContain("protected with a PIN");
+  expect((await visitor.get(`/s/${locked.slug}/f/${txt.id}`)).status()).toBe(401);
+  const unlock = (pin: string) => visitor.post(`/s/${locked.slug}/unlock`, { form: { pin }, headers: { origin: baseURL! }, maxRedirects: 0 });
+  expect((await unlock("1111")).headers().location).toContain("pin=wrong");
+  expect((await unlock("4821")).status()).toBe(303);
+  expect((await visitor.get(`/s/${locked.slug}/f/${txt.id}`)).status()).toBe(200);
+
+  // Turned off: gone for everyone.
+  await api.delete(`/api/shares/${share.id}`);
+  expect(await (await visitor.get(`/s/${share.slug}`)).text()).toContain("Link not available");
+  await visitor.dispose();
 });
 
 test("trash, restore and delete for good", async ({ page }) => {

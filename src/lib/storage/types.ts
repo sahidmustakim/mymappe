@@ -1,4 +1,5 @@
 import type { FileItem, Folder, FolderContents, TrashItem } from "@/lib/folders";
+import type { Profile, Share, ShareInput, SharePatch } from "@/lib/shares";
 
 export type TrashRef = Pick<TrashItem, "kind" | "id">;
 
@@ -41,4 +42,12 @@ export interface FolderStore {
   /** Permanent: frees the storage and cannot be undone. */
   deleteForever(items: TrashRef[]): Promise<void>;
   emptyTrash(): Promise<void>;
+  /** Share cards: links and QR codes for files, folders and the profile card. */
+  listShares(): Promise<Share[]>;
+  createShare(input: ShareInput): Promise<Share>;
+  updateShare(id: string, patch: SharePatch): Promise<Share>;
+  /** Turns the link off for good. forever also removes it from the list. */
+  revokeShare(id: string, forever?: boolean): Promise<void>;
+  getProfile(): Promise<Profile>;
+  saveProfile(profile: Profile): Promise<Profile>;
 }

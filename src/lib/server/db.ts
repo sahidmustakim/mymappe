@@ -45,6 +45,37 @@ const SCHEMA = [
   `alter table folders add column if not exists parent_id uuid references folders(id) on delete cascade`,
   `create index if not exists folders_parent_idx on folders (parent_id)`,
   `alter table files add column if not exists deleted_at timestamptz`,
+  // v0.5: share cards and the profile card.
+  `create table if not exists shares (
+     id uuid primary key default gen_random_uuid(),
+     user_id uuid not null references users(id) on delete cascade,
+     slug text not null unique,
+     kind text not null check (kind in ('file', 'folder', 'profile')),
+     target_id uuid,
+     title text not null,
+     note text,
+     color text not null,
+     owner_name text,
+     allow_download boolean not null default false,
+     pin_hash text,
+     pin_fails int not null default 0,
+     pin_locked_until timestamptz,
+     expires_at timestamptz,
+     frozen boolean not null default false,
+     freeze_message text,
+     revoked_at timestamptz,
+     views int not null default 0,
+     created_at timestamptz not null default now()
+   )`,
+  `create index if not exists shares_user_idx on shares (user_id)`,
+  `create table if not exists profiles (
+     user_id uuid primary key references users(id) on delete cascade,
+     name text not null default '',
+     headline text not null default '',
+     links jsonb not null default '[]',
+     color text not null default '#3D7BFA',
+     updated_at timestamptz not null default now()
+   )`,
 ];
 
 let client: NeonQueryFunction<false, false> | null = null;
