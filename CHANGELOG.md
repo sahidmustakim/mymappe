@@ -6,6 +6,12 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-09
+
+### Fixed
+- Shared folder links failed to open on a real (signed-in) copy of Mappe: the page tried to run a browser-only date helper on the server. Demo mode was not affected.
+- The signed-in tests now really check visits without a session; before, the "no session" check quietly reused the saved sign-in.
+
 ## [0.5.0] - 2026-12-09
 
 ### Added

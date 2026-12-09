@@ -2,11 +2,10 @@
 
 import { useRef, useState, type PointerEvent } from "react";
 import type { FileItem } from "@/lib/folders";
-import { fileKind, formatBytes } from "@/lib/uploads";
+import { fileDate, fileKind, formatBytes } from "@/lib/uploads";
 import { MoreIcon } from "@/components/icons";
 
-const day = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" });
-export const fileDate = (t: number) => day.format(t);
+export { fileDate } from "@/lib/uploads";
 
 /** File type badge shown when there is no preview: the extension on a page, coloured by kind. */
 export function FileGlyph({ mime, name }: { mime: string; name: string }) {

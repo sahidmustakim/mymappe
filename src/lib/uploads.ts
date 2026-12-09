@@ -41,3 +41,7 @@ export function formatBytes(n: number): string {
   if (n < 1024 ** 3) return `${(n / 1024 ** 2).toFixed(1)} MB`;
   return `${(n / 1024 ** 3).toFixed(1)} GB`;
 }
+
+const day = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" });
+/** A file's date for lists. Lives here, not in a client component, so server pages can use it too. */
+export const fileDate = (t: number) => day.format(t);
