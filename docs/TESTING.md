@@ -20,6 +20,17 @@ This builds the app with every key blanked, starts it on port 3100 in demo mode 
 
 The same tests run on GitHub for every pull request (`.github/workflows/test.yml`). No secrets are used there.
 
+## Security scan
+
+The same workflow runs [Trivy](https://github.com/aquasecurity/trivy) on every pull request and every Monday. It fails when a package has a known high or critical vulnerability with a fix available, or when something that looks like a key or password was committed. To run it on your computer:
+
+```bash
+brew install trivy
+trivy fs --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed --skip-dirs node_modules --skip-dirs .next .
+```
+
+The Trivy action is pinned to an exact commit, because its version tags were once hijacked. When updating it, check that the new release is marked immutable and change the hash and the version comment together.
+
 ## 2. Signed-in tests (your real Google Drive)
 
 These check the real thing: uploads reach Drive, file content is served with safe headers, and Trash, Restore and Delete for good work end to end.
