@@ -3,7 +3,8 @@ import { cookies } from "next/headers";
 import { Suspense } from "react";
 import { isConfigured } from "@/lib/server/config";
 import { countView, findPublic, isUnlocked, ownerProfile, publicFile, publicFolder, fileInShare, unlockCookie } from "@/lib/server/shares";
-import { FileShare, FolderShare, PinGate, ProfileShare, PublicShell, Unavailable } from "@/components/share/PublicViews";
+import { FileShare, FolderShare, ProfileShare, PublicShell, Unavailable, plainTitle } from "@/components/share/PublicViews";
+import PinPad from "@/components/share/PinPad";
 import DemoShare from "@/components/share/DemoShare";
 
 export const metadata: Metadata = { title: "Shared with you", robots: { index: false, follow: false } };
@@ -44,7 +45,7 @@ async function Shared({ params, searchParams }: Pick<PageProps<"/s/[slug]">, "pa
     const err = one(q.pin);
     return (
       <PublicShell color={share.color}>
-        <PinGate title={share.title} owner={share.ownerName} action={`/s/${slug}/unlock`} error={err === "wrong" || err === "locked" ? err : undefined} />
+        <PinPad title={share.kind === "file" ? plainTitle(share.title) : share.title} owner={share.ownerName} action={`/s/${slug}/unlock`} initial={err === "wrong" || err === "locked" ? err : undefined} />
       </PublicShell>
     );
   }

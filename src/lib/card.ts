@@ -20,6 +20,28 @@ function rounded(ctx: CanvasRenderingContext2D, x: number, y: number, w: number,
   ctx.roundRect(x, y, w, h, r);
 }
 
+/**
+ * Fits a title into the space: shrinks it step by step on one line, then wraps it onto two lines.
+ * Only cuts with "…" when even two small lines are not enough.
+ */
+function fitTitle(ctx: CanvasRenderingContext2D, text: string, font: string, max: number) {
+  for (const size of [60, 54, 48, 44]) {
+    ctx.font = `700 ${size}px ${font}`;
+    if (ctx.measureText(text).width <= max) return { size, lines: [text] };
+  }
+  const size = 42;
+  ctx.font = `700 ${size}px ${font}`;
+  const fits = (t: string) => ctx.measureText(t).width <= max;
+  // Break after the last word that fits; a single long word is broken by characters.
+  let cut = 0;
+  for (let i = 1; i <= text.length; i++) if (fits(text.slice(0, i))) cut = i; else break;
+  const space = text.lastIndexOf(" ", cut);
+  if (space > 0 && cut < text.length) cut = space;
+  const first = text.slice(0, cut).trim();
+  const rest = text.slice(cut).trim();
+  return { size, lines: [first, fitText(ctx, rest, max)] };
+}
+
 function fitText(ctx: CanvasRenderingContext2D, text: string, max: number) {
   if (ctx.measureText(text).width <= max) return text;
   let t = text;
@@ -93,8 +115,9 @@ export async function cardPng(share: Share, url: string): Promise<Blob> {
 
   // Title, owner and expiry.
   ctx.fillStyle = "#fff";
-  ctx.font = `700 60px ${font}`;
-  ctx.fillText(fitText(ctx, share.title, 560), 64, 400);
+  const t = fitTitle(ctx, share.kind === "file" ? share.title.replace(/\.[A-Za-z0-9]{1,6}$/, "") || share.title : share.title, font, 560);
+  ctx.font = `700 ${t.size}px ${font}`;
+  t.lines.forEach((line, i) => ctx.fillText(line, 64, 400 - (t.lines.length - 1 - i) * Math.round(t.size * 1.12)));
   ctx.font = `500 30px ${font}`;
   ctx.globalAlpha = 0.9;
   if (share.ownerName) ctx.fillText(fitText(ctx, `Shared by ${share.ownerName}`, 560), 64, 452);

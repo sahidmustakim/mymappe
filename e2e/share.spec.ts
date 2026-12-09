@@ -30,49 +30,63 @@ test("a folder link can be frozen with a custom message, unfrozen and turned off
   await expect(visitor.getByText("Shared by Sahid")).toBeVisible();
 
   // Freeze with a custom message: visitors see that message and nothing else.
-  await sheet.getByLabel("Message while frozen").fill("Updating these documents. Back tomorrow!");
-  await sheet.locator(".sfreeze .switch").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Freeze", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Freeze link" })).toBeVisible();
+  await dialog.getByLabel("Message for visitors").fill("Updating these documents. Back tomorrow!");
+  await dialog.getByRole("button", { name: "Freeze link" }).click();
   await expect(toast(page)).toContainText("Link frozen");
-  await expect(sheet.locator(".sstate")).toHaveText("Frozen");
+  await expect(dialog.locator(".sstate")).toHaveText("Frozen");
+  await expect(dialog.locator(".scard .sc-freeze")).toBeVisible();
   await visitor.reload();
   await expect(visitor.getByRole("heading", { name: "Link paused" })).toBeVisible();
   await expect(visitor.getByText("Updating these documents. Back tomorrow!")).toBeVisible();
   await expect(visitor.getByText("Shared by Sahid")).toHaveCount(0);
 
-  // No custom message: the default one.
-  await sheet.getByLabel("Message while frozen").fill("");
-  await sheet.getByRole("button", { name: "Save message" }).click();
+  // No custom message: the default one, changed from Settings.
+  await dialog.getByRole("button", { name: "Settings" }).click();
+  await dialog.getByLabel("Message while frozen").fill("");
+  await dialog.getByRole("button", { name: "Save message" }).click();
+  await expect(toast(page)).toContainText("Message saved");
+  await dialog.getByRole("button", { name: "Back" }).click();
   await visitor.reload();
   await expect(visitor.getByText("This link is paused right now. Try again in a few hours.")).toBeVisible();
 
   // Unfreeze: the same link works again.
-  await sheet.locator(".sfreeze .switch").click();
+  await dialog.getByRole("button", { name: "Unfreeze" }).click();
   await expect(toast(page)).toContainText("Link works again");
   await visitor.reload();
   await expect(visitor.getByRole("heading", { name: "Residence" })).toBeVisible();
 
   // Turn off for good.
-  await sheet.getByRole("button", { name: "Turn off link for good" }).click();
-  await sheet.getByRole("button", { name: "Turn off", exact: true }).click();
-  await expect(sheet.locator(".sstate")).toHaveText("Turned off");
+  await dialog.getByRole("button", { name: "Turn off link for good" }).click();
+  await dialog.getByRole("button", { name: "Turn off", exact: true }).click();
+  await expect(dialog.locator(".sstate")).toHaveText("Turned off");
   await visitor.reload();
   await expect(visitor.getByRole("heading", { name: "Link not available" })).toBeVisible();
 });
 
 test("a PIN keeps the link closed until the right PIN is given", async ({ page, context }) => {
   const sheet = await shareFolder(page, "Tax");
-  await sheet.getByLabel("PIN (optional, 4 to 6 digits)").fill("4821");
+  await sheet.getByLabel("PIN (optional, 6 digits)").fill("482193");
   await sheet.getByRole("button", { name: "Create link and QR" }).click();
   const url = await sheet.getByLabel("Share link").inputValue();
 
   const visitor = await context.newPage();
   await visitor.goto(url);
-  await visitor.getByLabel("PIN").fill("1111");
-  await visitor.getByRole("button", { name: "Open" }).click();
+  const keypad = visitor.getByRole("group", { name: "Keypad" });
+  const type = async (digits: string) => {
+    for (const d of digits) await keypad.getByRole("button", { name: d, exact: true }).click();
+  };
+  await expect(visitor.getByText("Sahid locked this with a PIN.")).toHaveCount(0);
+  await type("111111");
   await expect(visitor.locator(".perr")).toHaveText("That PIN is not right. Try again.");
-  await visitor.getByLabel("PIN").fill("4821");
-  await visitor.getByRole("button", { name: "Open" }).click();
+  await expect(visitor.locator(".dots6 i.on")).toHaveCount(0);
+  // The keyboard works as well as the keypad.
+  await visitor.keyboard.type("482193");
+  await expect(visitor.locator(".lockcard.open")).toBeVisible();
   await expect(visitor.getByRole("heading", { name: "Tax" })).toBeVisible();
+  await expect(visitor.locator(".ptimer .cdown")).toHaveText(/^\dd \d\d:\d\d:\d\d$/);
 });
 
 test("the profile card shows your name and links, and the card downloads as a PNG", async ({ page, context }) => {
@@ -93,7 +107,7 @@ test("the profile card shows your name and links, and the card downloads as a PN
   await expect(sheet.locator(".scard")).toContainText("NO EXPIRY");
 
   const download = page.waitForEvent("download");
-  await sheet.getByRole("button", { name: "Download card" }).click();
+  await sheet.getByRole("button", { name: "Save card" }).click();
   expect((await download).suggestedFilename()).toBe("Anna Berg - Mappe card.png");
 
   const visitor = await context.newPage();

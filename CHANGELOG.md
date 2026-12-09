@@ -6,6 +6,24 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-09
+
+### Added
+- A lock screen for links with a PIN: six dots and a round glass keypad, like a phone. A wrong PIN shakes the dots and clears them; the right one opens the lock and the page. The keyboard works too.
+- A live countdown: visitors see exactly how long the link still works ("Link expires in 6d 23:59:12"), and the page switches to "Link expired" the moment time is up. The share sheet shows the same timer.
+- A freeze screen: freezing a link now opens its own frosty screen with the card, what will happen and your message, and frozen cards get ice crystals, drifting flakes and a blurred QR. Unfreezing melts the frost away.
+
+### Changed
+- New PINs are exactly 6 digits (PINs set before still work).
+- The share sheet is laid out like a card app: the card, round buttons for Copy link, Save card, Freeze and Settings, then tiles for the link, the time left and views, and one big Share link button. Settings moved to their own calm screen instead of being squeezed under the card.
+- A new link's QR draws itself in: a light sweeps across the card, a scan line runs over the tile and the code grows from the centre.
+- Visitor pages show titles without the file extension and no longer repeat the file name.
+- Long titles on share cards fit themselves: the text gets smaller step by step and wraps onto two lines before anything is cut. Same on screen and in the downloaded PNG.
+- A file's card title starts without the file extension ("Passport" instead of "Passport.pdf"). It can still be edited.
+
+### Fixed
+- The signed-in tests: the PIN check now matches the page wording, and the Trash test waits for Restore to finish before deleting. All five pass against a live copy.
+
 ## [0.5.1] - 2026-12-09
 
 ### Fixed

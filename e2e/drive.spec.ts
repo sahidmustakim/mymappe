@@ -108,12 +108,12 @@ test("shared links: visitors, freeze message, PIN, download off, turn off", asyn
   expect(await (await visitor.get(`/s/${share.slug}`)).text()).toContain("notes.txt");
 
   // A PIN: closed until the right one, then a cookie for this link only.
-  const locked = await make({ ...base, kind: "file", targetId: txt.id, pin: "4821" });
-  expect(await (await visitor.get(`/s/${locked.slug}`)).text()).toContain("protected with a PIN");
+  const locked = await make({ ...base, kind: "file", targetId: txt.id, pin: "482193" });
+  expect(await (await visitor.get(`/s/${locked.slug}`)).text()).toContain("Tester locked this with a PIN.");
   expect((await visitor.get(`/s/${locked.slug}/f/${txt.id}`)).status()).toBe(401);
   const unlock = (pin: string) => visitor.post(`/s/${locked.slug}/unlock`, { form: { pin }, headers: { origin: baseURL! }, maxRedirects: 0 });
-  expect((await unlock("1111")).headers().location).toContain("pin=wrong");
-  expect((await unlock("4821")).status()).toBe(303);
+  expect((await unlock("111111")).headers().location).toContain("pin=wrong");
+  expect((await unlock("482193")).status()).toBe(303);
   expect((await visitor.get(`/s/${locked.slug}/f/${txt.id}`)).status()).toBe(200);
 
   // Turned off: gone for everyone.
@@ -135,6 +135,8 @@ test("trash, restore and delete for good", async ({ page }) => {
   await trashCard(page, "notes.txt").click();
   await barAction(page, "Restore");
   await expect(trashCard(page, "notes.txt")).toHaveCount(0);
+  // The card leaves at once; wait for Drive too, or the later "Restored" note hides the next one.
+  await expect(toast(page)).toContainText("Restored");
 
   const photo = trashCard(page, "photo.png").filter({ hasText: folderName });
   await photo.click({ button: "right" });
