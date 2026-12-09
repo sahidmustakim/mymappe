@@ -22,3 +22,10 @@ if (!worker) throw new Error("Smart scan: PaddleOCR.js worker not found");
 copy(join(pkg, "dist/assets", worker), join(out, "worker.js"));
 for (const f of ["ort-wasm-simd-threaded.jsep.mjs", "ort-wasm-simd-threaded.jsep.wasm"]) copy(join(ort, f), join(out, "ort", f));
 console.log("Smart scan: reader files ready in public/ocr");
+
+// v0.9: pdf.js's worker, for reading PDFs on the device (Smart scan and the QR scanner).
+const pdf = join(root, "node_modules/pdfjs-dist/build/pdf.worker.min.mjs");
+if (!existsSync(pdf)) throw new Error("PDF reading: run npm install first");
+mkdirSync(join(root, "public/pdfjs"), { recursive: true });
+copy(pdf, join(root, "public/pdfjs/pdf.worker.min.mjs"));
+console.log("PDF reading: worker ready in public/pdfjs");

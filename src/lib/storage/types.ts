@@ -2,6 +2,7 @@ import type { FileItem, Folder, FolderContents, TrashItem } from "@/lib/folders"
 import type { Profile, Share, ShareCheck, ShareInput, SharePatch } from "@/lib/shares";
 import type { ProfileItem, ProfileItemInput } from "@/lib/profile";
 import type { FileNote, FoundFile } from "@/lib/smart/notes";
+import type { Orders } from "@/lib/order";
 
 export type TrashRef = Pick<TrashItem, "kind" | "id">;
 
@@ -68,4 +69,7 @@ export interface FolderStore {
   deleteFileNote(fileId: string): Promise<void>;
   /** Files whose name or read text contains q. */
   searchFiles(q: string): Promise<FoundFile[]>;
+  /** Your own order of lists, by key (home, pinned, folders:<id>, files:<id>, profile:<section>, shares). */
+  getOrders(): Promise<Orders>;
+  saveOrder(key: string, ids: string[]): Promise<void>;
 }

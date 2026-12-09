@@ -96,6 +96,14 @@ const SCHEMA = [
      updated_at timestamptz not null default now()
    )`,
   `create index if not exists file_notes_user_idx on file_notes (user_id)`,
+  // v0.9: your own order of folders, files and lists. Only ids, keyed by list.
+  `create table if not exists list_orders (
+     user_id uuid not null references users(id) on delete cascade,
+     key text not null,
+     ids jsonb not null,
+     updated_at timestamptz not null default now(),
+     primary key (user_id, key)
+   )`,
 ];
 
 let client: NeonQueryFunction<false, false> | null = null;

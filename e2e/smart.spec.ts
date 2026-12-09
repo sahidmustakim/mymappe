@@ -101,6 +101,19 @@ test.describe("Smart scan in the app", () => {
     await expect(cardEl.locator(".pf-digits")).toHaveText("A00•••••0");
   });
 
+  test("a PDF with text is read directly: the passport lines inside are found and checked", async ({ page }) => {
+    await openFolder(page, "Residence");
+    await page.getByRole("button", { name: "Add files" }).click();
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByRole("button", { name: /^Files/ }).click();
+    await (await chooser).setFiles({ name: "Passport copy.pdf", mimeType: "application/pdf", buffer: readFileSync(join(__dirname, "fixtures/passport-text.pdf")) });
+    const sheet = page.getByRole("dialog", { name: "Check what Smart scan found" });
+    await expect(sheet).toBeVisible({ timeout: 60_000 });
+    const found = sheet.getByRole("region", { name: "Passport" });
+    await expect(found).toContainText("Check digits match");
+    await expect(found).toContainText("L898902C3");
+  });
+
   test("Forget the text keeps the file, and Smart scan can be turned off", async ({ page }) => {
     await addPhoto(page);
     const sheet = page.getByRole("dialog", { name: "Check what Smart scan found" });

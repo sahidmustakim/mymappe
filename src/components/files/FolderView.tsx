@@ -6,6 +6,7 @@ import type { FolderStore } from "@/lib/storage/types";
 import { CheckCircleIcon, ChevronLeftIcon, FolderPlusIcon, UploadIcon } from "@/components/icons";
 import FolderIcon from "@/components/folders/FolderIcon";
 import FileCard from "./FileCard";
+import type { ArrangeItem } from "@/lib/arrange";
 
 type Props = {
   store: FolderStore;
@@ -27,6 +28,9 @@ type Props = {
   onFileMenu: (file: FileItem, x: number, y: number) => void;
   onDragState: (on: boolean) => void;
   onDrop: (dt: DataTransfer) => void;
+  /** Files in the order shown while one is being dragged. */
+  fileOrder?: string[];
+  fileArrange?: (id: string) => ArrangeItem;
 };
 
 const hasFiles = (e: React.DragEvent) => Array.from(e.dataTransfer.types).includes("Files");
@@ -132,12 +136,13 @@ export default function FolderView({ gridRef, filesRef, ...p }: Props) {
           </div>
           {c.files.length ? (
             <div className="fgrid" ref={filesRef}>
-              {c.files.map((f, i) => (
+              {(p.fileOrder ?? c.files.map((f) => f.id)).map((id) => c.files.find((f) => f.id === id)).filter((f): f is FileItem => !!f).map((f) => (
                 <FileCard
                   key={f.id}
+                  arrange={p.fileArrange?.(f.id)}
                   file={f}
                   thumb={p.store.thumbUrl(f)}
-                  onOpen={() => p.onOpenFile(i)}
+                  onOpen={() => p.onOpenFile(c.files.indexOf(f))}
                   onMenu={(x, y) => p.onFileMenu(f, x, y)}
                   selecting={p.selecting}
                   checked={p.checked.has(f.id)}

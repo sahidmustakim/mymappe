@@ -49,7 +49,7 @@ export type FolderContents = {
 };
 
 export type FolderFilter = "all" | "starred" | "important";
-export type FolderSort = "az" | "newest";
+export type FolderSort = "az" | "newest" | "mine";
 
 export const FOLDER_COLORS: ReadonlyArray<{ name: string; hex: string }> = [
   { name: "Blue", hex: "#3D7BFA" },
@@ -82,7 +82,9 @@ export const luminance = (hex: string) => {
 
 const collator = new Intl.Collator("de", { sensitivity: "base" });
 
+/** "mine" keeps the list as given: your own order is applied before. */
 export function sortFolders(list: Folder[], sort: FolderSort) {
+  if (sort === "mine") return [...list];
   return [...list].sort(
     sort === "az" ? (a, b) => collator.compare(a.name, b.name) : (a, b) => b.createdAt - a.createdAt,
   );

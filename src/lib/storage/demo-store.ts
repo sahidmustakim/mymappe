@@ -4,8 +4,10 @@ import { DEFAULT_SHOW, EMPTY_PROFILE, expiresFrom, shareState, toShareCheck, typ
 import { MAX_ITEMS, maskSecret, type ProfileItem } from "@/lib/profile";
 import { snippet, type FileNote } from "@/lib/smart/notes";
 import type { FolderStore } from "./types";
+import { isOrderKey, parseOrderIds, type Orders } from "@/lib/order";
 
 const KEY = "mymappe:demo:folders:v1";
+const ORDER_KEY = "mymappe:demo:orders:v1";
 
 type DemoFolder = Folder & { deletedAt?: number | null };
 type DemoFile = { item: FileItem; folderId: string; url: string; deletedAt: number | null };
@@ -299,6 +301,25 @@ export function createDemoStore(): FolderStore {
     async saveProfile(profile) {
       localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
       return profile;
+    },
+    async getOrders() {
+      try {
+        const raw: unknown = JSON.parse(localStorage.getItem(ORDER_KEY) ?? "{}");
+        if (!raw || typeof raw !== "object") return {};
+        const out: Orders = {};
+        for (const [k, v] of Object.entries(raw)) {
+          const ids = parseOrderIds(v);
+          if (isOrderKey(k) && ids) out[k] = ids;
+        }
+        return out;
+      } catch {
+        return {};
+      }
+    },
+    async saveOrder(key, ids) {
+      const all = await this.getOrders();
+      all[key] = ids;
+      localStorage.setItem(ORDER_KEY, JSON.stringify(all));
     },
     async listProfileItems() {
       const files = liveFiles();

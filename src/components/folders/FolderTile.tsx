@@ -5,6 +5,7 @@ import { filesLabel, type Folder } from "@/lib/folders";
 import { MoreIcon, StarIcon } from "@/components/icons";
 import FolderIcon from "./FolderIcon";
 import NameField from "./NameField";
+import type { ArrangeItem } from "@/lib/arrange";
 
 type Props = {
   folder: Folder;
@@ -20,6 +21,8 @@ type Props = {
   /** Gets the whole DataTransfer, so dropped folders keep their structure. */
   onDropData: (id: string, dt: DataTransfer) => void;
   showStar?: boolean;
+  /** Drag to arrange. A touch hold without moving then opens the menu. */
+  arrange?: ArrangeItem;
 };
 
 const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer.types).includes("Files");
@@ -35,6 +38,7 @@ export default function FolderTile(p: Props) {
   };
 
   const onPointerDown = (e: PointerEvent) => {
+    if (p.arrange && !p.editing) return p.arrange.onPointerDown(e);
     if (e.pointerType === "mouse" || p.editing || (e.target as HTMLElement).closest("button,input")) return;
     const { clientX: x, clientY: y } = e;
     longPressed.current = false;
@@ -52,6 +56,10 @@ export default function FolderTile(p: Props) {
 
   return (
     <article
+      ref={p.arrange?.ref}
+      data-arrange={p.arrange ? "" : undefined}
+      onKeyDown={p.arrange?.onKeyDown}
+      aria-keyshortcuts={p.arrange ? "Alt+ArrowLeft Alt+ArrowRight" : undefined}
       className={`tile${p.dropping ? " drop" : ""}`}
       data-tile={f.id}
       tabIndex={0}

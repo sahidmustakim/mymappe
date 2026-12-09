@@ -6,6 +6,18 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-10
+
+### Added
+- **Drag to arrange, everywhere:** folders, files, pinned items, share cards, Profile sections and the items inside them (phones, emails, addresses, IDs and more). With a mouse, drag. On a phone, hold for a moment, then move; a hold without moving still opens the menu. With a keyboard, Alt and the arrow keys move the focused item. Your order is saved to your account, and Home gets a "Your order" sort.
+- **Drop a folder anywhere on Home.** A panel shows what will be added; drop on a folder to put it inside. Folders keep their subfolders.
+- **Ended share cards:** Shares now has Live and Ended groups. Turned off and expired cards can be deleted one by one (bin button, or swipe left on a phone) or all at once, with Undo. Only the card goes; your files stay.
+- **QR scanner on a computer:** Camera and Picture or PDF tabs, a drop zone, and paste a screenshot with Ctrl V or ⌘ V. The result sits in a panel beside the picture.
+- **PDFs are read on your device:** the QR scanner looks through the pages of a PDF (up to 20) for a code, and Smart scan reads PDFs you upload or open with Details: the text of text PDFs directly, and scanned pages like photos.
+
+### Changed
+- A calmer share form: Works for, Allow download and PIN are rows that open when you tap them, and your name and a note sit behind "Add your name or a note".
+
 ## [0.8.1] - 2026-12-10
 
 ### Fixed

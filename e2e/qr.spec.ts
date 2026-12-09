@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import QRCode from "qrcode";
 import { expect, test, type Page } from "@playwright/test";
 import { parseQr, looksLike } from "../src/lib/qr/parse";
@@ -53,7 +55,7 @@ test.describe("the scanner in the app", () => {
     if (!(await scanner.isVisible())) await page.getByRole("button", { name: "Scan a QR code" }).click();
     await expect(scanner).toBeVisible();
     const chooser = page.waitForEvent("filechooser");
-    await scanner.getByRole("button", { name: "From a photo" }).click();
+    await scanner.getByRole("button", { name: /From a photo|Choose a file/ }).click();
     await (await chooser).setFiles({ name: "code.png", mimeType: "image/png", buffer: await QRCode.toBuffer(text, opts) });
     return scanner.getByRole("region", { name: "What the code holds" });
   }
@@ -101,7 +103,7 @@ test.describe("the scanner in the app", () => {
     const scanner = page.getByRole("dialog", { name: "Scan a QR code" });
     await expect(scanner).toBeVisible();
     const chooser = page.waitForEvent("filechooser");
-    await scanner.getByRole("button", { name: "From a photo" }).click();
+    await scanner.getByRole("button", { name: /From a photo|Choose a file/ }).click();
     // A plain 1x1 picture.
     const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
     await (await chooser).setFiles({ name: "blank.png", mimeType: "image/png", buffer: png });
@@ -114,5 +116,33 @@ test.describe("the scanner in the app", () => {
     await clear.getByRole("button", { name: "Scan another" }).click();
     const tiny = await scanPicture(page, "https://example.com/menu", { width: 110, margin: 0 });
     await expect(tiny).toContainText("example.com");
+  });
+
+  test("on a computer: pictures and PDFs first, a code on page 2 of a PDF is found, and a pasted screenshot is read", async ({ page }) => {
+    await page.getByRole("button", { name: "Scan a QR code" }).click();
+    const scanner = page.getByRole("dialog", { name: "Scan a QR code" });
+    await expect(scanner.getByRole("tab", { name: "Picture or PDF" })).toHaveAttribute("aria-selected", "true");
+    await expect(scanner).toContainText("Drop a picture or PDF");
+
+    const chooser = page.waitForEvent("filechooser");
+    await scanner.getByRole("button", { name: "Choose a file" }).click();
+    await (await chooser).setFiles({ name: "contract.pdf", mimeType: "application/pdf", buffer: readFileSync(join(__dirname, "fixtures/qr-two-pages.pdf")) });
+    const sheet = scanner.getByRole("region", { name: "What the code holds" });
+    await expect(sheet).toContainText("example.com", { timeout: 30_000 });
+    await expect(scanner.locator(".qs-src")).toHaveText("contract.pdf · page 2");
+    // On a wide screen the result sits beside the picture.
+    const box = await sheet.boundingBox();
+    expect(box && box.x).toBeGreaterThan(700);
+    await sheet.getByRole("button", { name: "Scan another" }).click();
+
+    // Paste goes to the scanner, never into a folder behind it.
+    const png = (await QRCode.toBuffer("Hello from the clipboard", { width: 300 })).toString("base64");
+    await page.evaluate((b64) => {
+      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      const dt = new DataTransfer();
+      dt.items.add(new File([bytes], "image.png", { type: "image/png" }));
+      window.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+    }, png);
+    await expect(sheet).toContainText("Hello from the clipboard");
   });
 });

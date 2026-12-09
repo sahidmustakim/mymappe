@@ -4,6 +4,7 @@ import { useRef, useState, type PointerEvent } from "react";
 import type { FileItem } from "@/lib/folders";
 import { fileDate, fileKind, formatBytes } from "@/lib/uploads";
 import { MoreIcon } from "@/components/icons";
+import type { ArrangeItem } from "@/lib/arrange";
 
 export { fileDate } from "@/lib/uploads";
 
@@ -31,10 +32,12 @@ type Props = {
   onToggle?: (range: boolean) => void;
   /** Extra line under the name, for example in the Trash. */
   detail?: string;
+  /** Drag to arrange. A touch hold without moving then opens the menu. */
+  arrange?: ArrangeItem;
 };
 
 /** A document card: a page-shaped preview, its name, size and date. Tap opens it; long-press or right-click for more. */
-export default function FileCard({ file: f, thumb, onOpen, onMenu, selecting, checked, onToggle, detail }: Props) {
+export default function FileCard({ file: f, thumb, onOpen, onMenu, selecting, checked, onToggle, detail, arrange }: Props) {
   const [broken, setBroken] = useState(false);
   const press = useRef<{ x: number; y: number; timer: number } | null>(null);
   const longPressed = useRef(false);
@@ -44,6 +47,7 @@ export default function FileCard({ file: f, thumb, onOpen, onMenu, selecting, ch
   };
 
   const down = (e: PointerEvent) => {
+    if (arrange && !selecting) return arrange.onPointerDown(e);
     if (e.pointerType === "mouse" || (e.target as HTMLElement).closest("button.ib")) return;
     const { clientX: x, clientY: y } = e;
     longPressed.current = false;
@@ -61,6 +65,9 @@ export default function FileCard({ file: f, thumb, onOpen, onMenu, selecting, ch
 
   return (
     <article
+      ref={arrange?.ref}
+      data-arrange={arrange ? "" : undefined}
+      aria-keyshortcuts={arrange ? "Alt+ArrowLeft Alt+ArrowRight" : undefined}
       className={`fcard${selecting ? " sel" : ""}${checked ? " on" : ""}`}
       data-key={f.id}
       tabIndex={0}
@@ -78,6 +85,7 @@ export default function FileCard({ file: f, thumb, onOpen, onMenu, selecting, ch
         onOpen();
       }}
       onKeyDown={(e) => {
+        if (arrange && !selecting) arrange.onKeyDown(e);
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           if (selecting) onToggle?.(false);

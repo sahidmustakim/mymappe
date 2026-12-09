@@ -5,6 +5,7 @@ import {
   filesLabel,
   nameTaken,
   nextColor,
+  sortFolders,
   visibleFolders,
   type Crumb,
   type FileItem,
@@ -29,6 +30,8 @@ import FolderTile from "@/components/folders/FolderTile";
 import FolderMenu, { type MenuAction } from "@/components/folders/FolderMenu";
 import ShareSheet, { type ShareTarget } from "@/components/share/ShareSheet";
 import SharesView from "@/components/share/SharesView";
+import { applyOrder, mergeOrder, type Orders } from "@/lib/order";
+import { useArrange } from "@/lib/arrange";
 import ProfileView, { useToday, type ProfilePage } from "@/components/profile/ProfileView";
 import { daysUntil, dueSoon, expiryText, itemTitle, niceDate, sectionOf, type ProfileItem } from "@/lib/profile";
 import { shareState, type Profile, type Share } from "@/lib/shares";
@@ -40,6 +43,7 @@ import SmartScan from "@/components/smart/SmartScan";
 import QrScanner from "@/components/qr/QrScanner";
 import { FileGlyph } from "@/components/files/FileCard";
 import { isImage, warmUp } from "@/lib/smart/ocr";
+import { isPdfFile } from "@/lib/pdf";
 import type { FoundFile } from "@/lib/smart/notes";
 import FolderPicker from "@/components/files/FolderPicker";
 import FolderView from "@/components/files/FolderView";
@@ -89,7 +93,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
   const [account, setAccount] = useState(false);
   const [keepOriginal, setKeepOriginal] = useState(false);
   const [smartOn, setSmartOn] = useState(true);
-  const [smart, setSmart] = useState<{ key: number; images: File[]; saved: Promise<FileItem | null> } | null>(null);
+  const [smart, setSmart] = useState<{ key: number; images: File[]; pdf?: File; saved: Promise<FileItem | null> } | null>(null);
   const [usage, setUsage] = useState<{ used: number; limit: number } | null>(null);
   const [folders, setFolders] = useState<Folder[] | null>(null);
   const [filter, setFilter] = useState<FolderFilter>("all");
@@ -105,6 +109,8 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
   const [editing, setEditing] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const [dropping, setDropping] = useState<string | null>(null);
+  /** Files dragged over the home screen: how many items (0 when none). */
+  const [homeDrop, setHomeDrop] = useState(0);
   const [toast, setToast] = useState<Toast | null>(null);
   const [greeting, setGreeting] = useState("Hello");
 
@@ -133,6 +139,8 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
   const [items, setItems] = useState<ProfileItem[] | null>(null);
   const today = useToday();
   const [shareSheet, setShareSheet] = useState<{ target: ShareTarget; existing: Share | null } | null>(null);
+  /* v0.9: your own order of lists, by key. */
+  const [orders, setOrders] = useState<Orders>({});
   const [confirm, setConfirm] = useState<{ title: string; body: string; action: string; run: () => void } | null>(null);
   const filesRef = useRef<HTMLDivElement>(null);
   const trashRef = useRef<HTMLDivElement>(null);
@@ -294,15 +302,6 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
     };
   }, [query, store]);
 
-  // Opens a search result once its folder is on screen.
-  useEffect(() => {
-    const id = openAfter.current;
-    if (!id || !view) return;
-    const i = view.files.findIndex((f) => f.id === id);
-    openAfter.current = null;
-    if (i >= 0) setViewer(i);
-  }, [view]);
-
   useEffect(() => {
     if (!openId || !store) return;
     let live = true;
@@ -389,7 +388,28 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
   });
 
   const list = useMemo(() => folders ?? [], [folders]);
-  const shown = useMemo(() => visibleFolders(list, filter, query, sort), [list, filter, query, sort]);
+  /** Home folders in your own order (new ones first, newest first). */
+  const mine = useMemo(() => applyOrder(sortFolders(list, "newest"), orders.home, (f) => f.id), [list, orders.home]);
+  const shown = useMemo(() => (sort === "mine" ? visibleFolders(mine, filter, query, "mine") : visibleFolders(list, filter, query, sort)), [list, mine, filter, query, sort]);
+  /** The open folder with its subfolders and files in your own order. */
+  const shownView = useMemo(
+    () =>
+      view && {
+        ...view,
+        folders: applyOrder(view.folders, orders[`folders:${view.folder.id}`], (f) => f.id),
+        files: applyOrder(view.files, orders[`files:${view.folder.id}`], (f) => f.id),
+      },
+    [view, orders],
+  );
+
+  // Opens a search result once its folder is on screen.
+  useEffect(() => {
+    const id = openAfter.current;
+    if (!id || !shownView) return;
+    const i = shownView.files.findIndex((f) => f.id === id);
+    openAfter.current = null;
+    if (i >= 0) setViewer(i);
+  }, [shownView]);
   /** Folders at the level on screen: home, or inside the open folder. */
   const scope = useMemo(() => (openId ? (view?.folders ?? []) : list), [openId, view, list]);
   const byId = useCallback(
@@ -519,19 +539,21 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
   };
 
   const addFiles = useCallback(
-    async (id: string, picked: File[], scan = false, read = false) => {
+    async (id: string, picked: File[], scan = false, read: boolean | "pdf" = false) => {
       const files = picked.map(withType);
       const f = byId(id);
       if (!f || !store || !files.length) return;
       const live = store.kind === "google-drive";
       // Smart scan reads one photo from the library, or the pages of one camera scan, while the upload runs.
-      const readable = read && smartOn && files.every(isImage) && (scan ? files.length <= SMART_MAX_PAGES : files.length === 1);
+      const readable = read === true && smartOn && files.every(isImage) && (scan ? files.length <= SMART_MAX_PAGES : files.length === 1);
+      // v0.9: one PDF is read too (its text, and its scanned pages like photos).
+      const readPdfFile = !!read && smartOn && !scan && files.length === 1 && isPdfFile(files[0]);
       let settle: (f: FileItem | null) => void = () => {};
-      if (readable) {
+      if (readable || readPdfFile) {
         const saved = new Promise<FileItem | null>((ok) => (settle = ok));
-        setSmart({ key: Date.now(), images: files, saved });
+        setSmart(readPdfFile ? { key: Date.now(), images: [], pdf: files[0], saved } : { key: Date.now(), images: files, saved });
       }
-      if (live && !readable) say(scan && !keepOriginal ? "Preparing scan…" : files.length === 1 ? `Uploading ${files[0].name}…` : `Uploading ${files.length} files…`);
+      if (live && !readable && !readPdfFile) say(scan && !keepOriginal ? "Preparing scan…" : files.length === 1 ? `Uploading ${files[0].name}…` : `Uploading ${files.length} files…`);
       let result;
       try {
         result = await store.addFiles(id, files, {
@@ -670,6 +692,48 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
   };
   const openExistingShare = (s: Share) =>
     setShareSheet({ target: { kind: s.kind, id: s.targetId, name: s.title, color: s.color }, existing: s });
+  /** Takes ended cards off the list. They are deleted for good after the Undo has gone. */
+  const deleteCards = (gone: Share[]) => {
+    if (!store || !gone.length) return;
+    const ids = new Set(gone.map((s) => s.id));
+    setShares((cur) => (cur ?? []).filter((s) => !ids.has(s.id)));
+    let undone = false;
+    const commit = () => {
+      window.removeEventListener("pagehide", commit);
+      if (undone) return;
+      undone = true;
+      void Promise.all(gone.map((s) => store.revokeShare(s.id, true))).catch(() => {
+        say("Could not delete every card");
+        void store.listShares().then(setShares, () => {});
+      });
+    };
+    const timer = window.setTimeout(commit, 5400);
+    window.addEventListener("pagehide", commit);
+    say(gone.length === 1 ? "Card deleted" : `${gone.length} cards deleted`, () => {
+      if (undone) return;
+      undone = true;
+      window.clearTimeout(timer);
+      window.removeEventListener("pagehide", commit);
+      setShares((cur) => [...gone, ...(cur ?? [])].sort((a, b) => b.createdAt - a.createdAt));
+    });
+  };
+
+  /** Saves your own order of a list. */
+  useEffect(() => {
+    store?.getOrders().then((o) => {
+      setOrders(o);
+      if (o.home?.length) setSort("mine");
+    }, () => {});
+  }, [store]);
+
+  const arrangeList = useCallback(
+    (key: string, ids: string[]) => {
+      setOrders((o) => ({ ...o, [key]: ids }));
+      store?.saveOrder(key, ids).catch(() => say("Could not save the order"));
+    },
+    [store, say],
+  );
+
   const shareChanged = (s: Share, removed?: boolean) =>
     setShares((cur) => {
       const list = cur ?? [];
@@ -679,7 +743,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
 
   /* Files */
 
-  const files = view?.files ?? [];
+  const files = shownView?.files ?? [];
 
   const endSelect = () => {
     setSelecting(false);
@@ -910,7 +974,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
     });
   };
 
-  const fromInput = (picked: File[], scan = false, read = false) => {
+  const fromInput = (picked: File[], scan = false, read: boolean | "pdf" = false) => {
     const id = pending.current.folderId;
     if (id && picked.length) void addFiles(id, picked, scan, read);
   };
@@ -973,25 +1037,71 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
       else askFolderFor(pasted);
     };
     const over = (e: DragEvent) => {
-      if (Array.from(e.dataTransfer?.types ?? []).includes("Files")) e.preventDefault();
+      if (!Array.from(e.dataTransfer?.types ?? []).includes("Files")) return;
+      e.preventDefault();
+      if (!openRef.current) setHomeDrop(e.dataTransfer?.items.length || 1);
+      // Browsers repeat dragover while files are held over the page; once it stops, the drag has left.
+      window.clearTimeout(dropHide);
+      dropHide = window.setTimeout(() => setHomeDrop(0), 250);
+    };
+    let dropHide = 0;
+    const leave = (e: DragEvent) => {
+      if (!e.relatedTarget) {
+        window.clearTimeout(dropHide);
+        dropHide = window.setTimeout(() => setHomeDrop(0), 80);
+      }
     };
     const drop = (e: DragEvent) => {
       setDropping(null);
+      setHomeDrop(0);
       if (!e.dataTransfer || !Array.from(e.dataTransfer.types).includes("Files")) return;
       e.preventDefault();
       dropData(null, e.dataTransfer);
     };
     window.addEventListener("paste", onPaste);
     window.addEventListener("dragover", over);
+    window.addEventListener("dragleave", leave);
     window.addEventListener("drop", drop);
     return () => {
       window.removeEventListener("paste", onPaste);
+      window.removeEventListener("dragleave", leave);
+      window.clearTimeout(dropHide);
       window.removeEventListener("dragover", over);
       window.removeEventListener("drop", drop);
     };
   }, [addFiles, askFolderFor, dropData, selected]);
 
   const menuFolder = menu ? byId(menu.id) : undefined;
+
+  /* v0.9: drag to arrange folders and files. */
+  const homeArr = useArrange({
+    ids: shown.map((f) => f.id),
+    layout: "grid",
+    disabled: !!query || !!editing || !!draftColor,
+    onHold: (id, x, y) => openMenu(id, x, y),
+    onArrange: (ids) => {
+      const full = (sort === "mine" ? mine : visibleFolders(list, "all", "", sort)).map((f) => f.id);
+      arrangeList("home", mergeOrder(full, ids));
+      setSort("mine");
+    },
+  });
+  const subArr = useArrange({
+    ids: (shownView?.folders ?? []).map((f) => f.id),
+    layout: "grid",
+    disabled: !!editing || !!draftColor,
+    onHold: (id, x, y) => openMenu(id, x, y),
+    onArrange: (ids) => openId && arrangeList(`folders:${openId}`, ids),
+  });
+  const fileArr = useArrange({
+    ids: files.map((f) => f.id),
+    layout: "grid",
+    disabled: selecting,
+    onHold: (id, x, y) => {
+      const f = files.find((x) => x.id === id);
+      if (f) setCtx({ x, y, label: `${f.name} actions`, items: fileItems(f, false) });
+    },
+    onArrange: (ids) => openId && arrangeList(`files:${openId}`, ids),
+  });
 
   const tiles = (items: Folder[], nested: boolean): ReactNode => (
     <>
@@ -1002,9 +1112,10 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
           <p className="mono">0 files</p>
         </article>
       )}
-      {items.map((f) => (
+      {(nested ? subArr : homeArr).order.map((id) => items.find((x) => x.id === id)).filter((f): f is Folder => !!f).map((f) => (
         <FolderTile
           key={f.id}
+          arrange={(nested ? subArr : homeArr).item(f.id)}
           folder={f}
           selected={selected === f.id}
           editing={editing === f.id}
@@ -1157,11 +1268,16 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
           onBack={() => go(null)}
           onAccount={() => setAccount(true)}
           say={say}
+          orders={orders}
+          onArrange={arrangeList}
         />
       ) : sharesOpen && store ? (
         <SharesView
           shares={shares}
           profile={profile}
+          order={orders.shares}
+          onArrange={(ids) => arrangeList("shares", ids)}
+          onDelete={deleteCards}
           onBack={() => go(null)}
           onOpen={openExistingShare}
           onEditProfile={() => goProfile("card")}
@@ -1188,8 +1304,10 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
           onSelectMode={() => (selecting ? endSelect() : setSelecting(true))}
           onToggle={(id, range) => toggle(id, range, files.map((f) => f.id))}
           store={store}
-          contents={view}
-          tiles={tiles(view?.folders ?? [], true)}
+          contents={shownView}
+          fileOrder={fileArr.order}
+          fileArrange={fileArr.item}
+          tiles={tiles(shownView?.folders ?? [], true)}
           hasTiles={!!view?.folders.length || !!draftColor}
           gridRef={grid}
           dropping={dropping === "view"}
@@ -1288,7 +1406,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
             <h2>Pinned</h2>
             <span className="mono">{list.filter((f) => f.pinned).length} folders</span>
           </div>
-          <PinnedShelf folders={list} dropping={dropping} onOpen={(id) => go(id)} onDragState={setDropping} onDropData={dropData} />
+          <PinnedShelf folders={list} dropping={dropping} onOpen={(id) => go(id)} onDragState={setDropping} onDropData={dropData} order={orders.pinned} onArrange={(ids) => arrangeList("pinned", ids)} />
 
           <section className="tray" ref={trayRef} aria-label="Your folders">
             <div className="th">
@@ -1329,11 +1447,11 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
                   type="button"
                   onClick={() => {
                     capture();
-                    setSort((s) => (s === "az" ? "newest" : "az"));
+                    setSort((s) => (s === "az" ? "newest" : s === "newest" ? "mine" : "az"));
                   }}
                 >
                   <SortIcon />
-                  {sort === "az" ? "A to Z" : "Newest"}
+                  {sort === "az" ? "A to Z" : sort === "newest" ? "Newest" : "Your order"}
                 </button>
                 <button className="pill dark" type="button" onClick={startDraft}>
                   <PlusIcon />
@@ -1345,6 +1463,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
               <span><b>Tap</b> to open</span>
               <span><b>Double-tap</b> to rename</span>
               <span><b>Right-click</b> or <b>long-press</b> for more</span>
+              <span><b>Drag</b> to arrange</span>
               <span><b>Drop</b> files or whole folders</span>
             </p>
 
@@ -1370,6 +1489,19 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
             <p className="note">Demo mode: folders are saved in this browser only. Files you add stay until you reload the page.</p>
           )}
         </main>
+      )}
+
+      {homeDrop > 0 && !openId && (
+        <div className="homedrop" aria-hidden>
+          <div>
+            <span className="hd-ic">
+              <UploadIcon />
+            </span>
+            <b>{dropping && byId(dropping) ? `Drop into ${byId(dropping)!.name}` : homeDrop === 1 ? "Drop to add it" : `Drop to add ${homeDrop} items`}</b>
+            <span>Folders keep their subfolders. Files you drop here ask which folder they go in.</span>
+            <em className="mono">Or drop on a folder to put it inside</em>
+          </div>
+        </div>
       )}
 
       {selecting && (openId || trashOpen) ? (
@@ -1434,7 +1566,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
         
         hidden
         onChange={(e) => {
-          fromInput(Array.from(e.target.files ?? []));
+          fromInput(Array.from(e.target.files ?? []), false, "pdf");
           e.target.value = "";
         }}
       />
@@ -1498,9 +1630,10 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
           onRead={async (file) => {
             try {
               const blob = await (await fetch(store.fileUrl(file))).blob();
-              setSmart({ key: Date.now(), images: [new File([blob], file.name, { type: file.mime })], saved: Promise.resolve(file) });
+              const f = new File([blob], file.name, { type: file.mime });
+              setSmart(isPdfFile(f) ? { key: Date.now(), images: [], pdf: f, saved: Promise.resolve(file) } : { key: Date.now(), images: [f], saved: Promise.resolve(file) });
             } catch {
-              say("Could not open this photo");
+              say("Could not open this file");
             }
           }}
           say={say}
@@ -1524,6 +1657,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
           key={smart.key}
           store={store}
           images={smart.images}
+          pdf={smart.pdf}
           saved={smart.saved}
           onClose={() => setSmart(null)}
           onAdded={(next, what) => {

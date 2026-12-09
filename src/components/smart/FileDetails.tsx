@@ -6,6 +6,7 @@ import { itemTitle, sectionOf, type ProfileItem, type SectionKey } from "@/lib/p
 import type { FileNote } from "@/lib/smart/notes";
 import type { FolderStore } from "@/lib/storage/types";
 import { isImage } from "@/lib/smart/ocr";
+import { isPdf } from "@/lib/folders";
 import { ChevronRightIcon, CloseIcon, CopyIcon, SearchIcon, ShieldIcon } from "@/components/icons";
 
 type Props = {
@@ -70,7 +71,16 @@ export default function FileDetails({ store, file, onClose, onProfile, onRead, s
               </button>
             </>
           ) : (
-            <p>Smart scan reads photos and camera scans when you add them. Files like this PDF are not read yet.</p>
+            isPdf(file.mime) ? (
+              <>
+                <p>This PDF has not been read yet. Smart scan reads its text, and its scanned pages like photos, on this device.</p>
+                <button type="button" className="pill dark big" onClick={() => onRead(file)}>
+                  Read this PDF
+                </button>
+              </>
+            ) : (
+              <p>Smart scan reads photos, camera scans and PDFs. Files like this one are not read.</p>
+            )
           )}
         </div>
       ) : (

@@ -16,12 +16,18 @@ import {
 } from "@/lib/shares";
 import type { FolderStore } from "@/lib/storage/types";
 import Sheet from "@/components/files/Sheet";
-import { ChevronLeftIcon } from "@/components/icons";
+import { ChevronLeftIcon, ChevronRightIcon } from "@/components/icons";
 import Countdown from "./Countdown";
 import Frost from "./Frost";
 import QrCode from "./QrCode";
 
 export type ShareTarget = { kind: ShareKind; id: string | null; name: string; color: string };
+
+const PlusSmallIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" aria-hidden>
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+);
 
 const KIND_LABEL = { file: "File", folder: "Folder", profile: "Profile card" } as const;
 const STATE_LABEL = { active: "Active", frozen: "Frozen", expired: "Expired", revoked: "Turned off" } as const;
@@ -146,6 +152,9 @@ export default function ShareSheet({ store, target, existing, defaultOwner, onCl
   const [confirmOff, setConfirmOff] = useState(false);
   const [view, setView] = useState<View>("main");
   const [minted, setMinted] = useState(false);
+  /** The create form keeps one row open at a time. */
+  const [row, setRow] = useState<"exp" | "pin" | null>(null);
+  const [more, setMore] = useState(false);
 
   const url = share ? shareUrl(window.location.origin, share.slug) : null;
   const pinOk = pin === "" || /^\d{6}$/.test(pin);
@@ -316,43 +325,84 @@ export default function ShareSheet({ store, target, existing, defaultOwner, onCl
       {card()}
 
       {!share ? (
-        <div className="sform">
+        <div className="sform calm">
           <label className="field">
             <span>Title on the card</span>
             <input value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} />
           </label>
-          <label className="field">
-            <span>Your name for visitors (optional)</span>
-            <input value={owner} maxLength={60} onChange={(e) => setOwner(e.target.value)} placeholder="Your email is never shown" />
-          </label>
-          <label className="field">
-            <span>Note (optional)</span>
-            <input value={note} maxLength={280} onChange={(e) => setNote(e.target.value)} placeholder="For example: My residence permit, valid until 2027" />
-          </label>
-          <fieldset className="field">
-            <legend>Link works for</legend>
-            <div className="chips five" role="radiogroup" aria-label="Link works for">
-              {EXPIRY.map((e) => (
-                <button key={e.key} type="button" role="radio" aria-checked={expiry === e.key} className={expiry === e.key ? "on" : ""} onClick={() => setExpiry(e.key)}>
-                  {e.label}
-                </button>
-              ))}
-            </div>
-          </fieldset>
-          {target.kind !== "profile" && (
-            <label className="switch">
-              <span>
-                <b>Allow download</b>
-                <small>Visitors can always view. Turn on to let them save a copy.</small>
-              </span>
-              <input type="checkbox" checked={download} onChange={(e) => setDownload(e.target.checked)} />
-              <i aria-hidden />
-            </label>
+
+          <div className="srows">
+            <button type="button" className="srow" aria-expanded={row === "exp"} onClick={() => setRow(row === "exp" ? null : "exp")}>
+              <span>Works for</span>
+              <em>{EXPIRY.find((e) => e.key === expiry)?.label}</em>
+              <ChevronRightIcon />
+            </button>
+            {row === "exp" && (
+              <div className="srow-open chips" role="radiogroup" aria-label="Link works for">
+                {EXPIRY.map((e) => (
+                  <button
+                    key={e.key}
+                    type="button"
+                    role="radio"
+                    aria-checked={expiry === e.key}
+                    onClick={() => {
+                      setExpiry(e.key);
+                      setRow(null);
+                    }}
+                  >
+                    {e.label}
+                  </button>
+                ))}
+              </div>
+            )}
+            {target.kind !== "profile" && (
+              <label className="srow switch">
+                <span>Allow download</span>
+                <input type="checkbox" checked={download} onChange={(e) => setDownload(e.target.checked)} />
+                <i aria-hidden />
+              </label>
+            )}
+            <button type="button" className="srow" aria-expanded={row === "pin"} onClick={() => setRow(row === "pin" ? null : "pin")}>
+              <span>PIN</span>
+              <em>{pin.length === 6 ? "Set" : "None"}</em>
+              <ChevronRightIcon />
+            </button>
+            {(row === "pin" || !pinOk) && (
+              <div className="srow-open">
+                <input
+                  className="spin"
+                  value={pin}
+                  inputMode="numeric"
+                  maxLength={6}
+                  autoFocus={row === "pin"}
+                  placeholder="6 digits"
+                  aria-label="PIN, 6 digits"
+                  aria-invalid={!pinOk}
+                  onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
+                />
+                <small>Visitors type it before anything opens.</small>
+              </div>
+            )}
+          </div>
+
+          {more ? (
+            <>
+              <label className="field">
+                <span>Your name for visitors (optional)</span>
+                <input value={owner} maxLength={60} onChange={(e) => setOwner(e.target.value)} placeholder="Your email is never shown" />
+              </label>
+              <label className="field">
+                <span>Note (optional)</span>
+                <input value={note} maxLength={280} onChange={(e) => setNote(e.target.value)} placeholder="For example: My residence permit, valid until 2027" />
+              </label>
+            </>
+          ) : (
+            <button type="button" className="smore" onClick={() => setMore(true)}>
+              <PlusSmallIcon />
+              {owner.trim() ? `Shown as ${owner.trim()} · add a note` : "Add your name or a note"}
+            </button>
           )}
-          <label className="field">
-            <span>PIN (optional, 6 digits)</span>
-            <input value={pin} inputMode="numeric" maxLength={6} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} placeholder="No PIN" aria-invalid={!pinOk} />
-          </label>
+
           <button className="pill dark sgo" type="button" disabled={busy || !pinOk || !title.trim()} onClick={create}>
             {busy ? "Making the link…" : "Create link and QR"}
           </button>
@@ -429,9 +479,9 @@ export default function ShareSheet({ store, target, existing, defaultOwner, onCl
           </button>
 
           <div className="soff">
-            {state === "revoked" ? (
-              <button className="linkbtn" type="button" disabled={busy} onClick={() => run(async () => { await store.revokeShare(share.id, true); onChange(share, true); onClose(); }, "Card removed")}>
-                Remove from list
+            {state === "revoked" || state === "expired" ? (
+              <button className="linkbtn danger" type="button" disabled={busy} onClick={() => run(async () => { await store.revokeShare(share.id, true); onChange(share, true); onClose(); }, "Card deleted")}>
+                Delete card
               </button>
             ) : confirmOff ? (
               <>
