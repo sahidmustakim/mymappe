@@ -15,8 +15,13 @@ test.beforeEach(async ({ page }) => {
 
 test("a folder link can be frozen with a custom message, unfrozen and turned off", async ({ page, context }) => {
   const sheet = await shareFolder(page, "Residence");
+  await sheet.getByRole("button", { name: "Add your name or a note" }).click();
   await sheet.getByLabel("Your name for visitors (optional)").fill("Sahid");
+  // The form is one short list: choices open under their row and close once picked.
+  await expect(sheet.getByRole("radio", { name: "24 hours" })).toHaveCount(0);
+  await sheet.getByRole("button", { name: /Works for/ }).click();
   await sheet.getByRole("radio", { name: "24 hours" }).click();
+  await expect(sheet.getByRole("button", { name: /Works for/ })).toContainText("24 hours");
   await sheet.getByRole("button", { name: "Create link and QR" }).click();
   await expect(toast(page)).toContainText("Link ready");
   await expect(sheet.getByRole("img", { name: "QR code for Residence" })).toBeVisible();
@@ -68,7 +73,8 @@ test("a folder link can be frozen with a custom message, unfrozen and turned off
 
 test("a PIN keeps the link closed until the right PIN is given", async ({ page, context }) => {
   const sheet = await shareFolder(page, "Tax");
-  await sheet.getByLabel("PIN (optional, 6 digits)").fill("482193");
+  await sheet.getByRole("button", { name: /^PIN/ }).click();
+  await sheet.getByLabel("PIN, 6 digits").fill("482193");
   await sheet.getByRole("button", { name: "Create link and QR" }).click();
   const url = await sheet.getByLabel("Share link").inputValue();
 

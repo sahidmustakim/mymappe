@@ -4,7 +4,7 @@ Your papers, your links and your share cards, kept in **your own Google Drive**.
 
 Mappe is a free, open-source personal document vault. Snap or upload a letter, give it a name, and it lands in the right folder of your own Drive. Share any part of it as a bank-card style link or QR code that expires when you say.
 
-> **Status:** v0.8.1. Google sign-in, real Drive storage, folders inside folders, a file viewer for any file type, a Trash, share links with QR cards (freeze, expiry, PIN) an encrypted profile with expiry reminders, Smart scan (reads passports, IDs, tax IDs and IBANs from photos on your device) and a QR scanner that checks Mappe links before they open work. AI comes next. Mappe is built to be **self-hosted**: each person runs a private copy for their own documents. Follow the [setup guide](docs/SETUP.md).
+> **Status:** v0.9.0. Google sign-in, real Drive storage, folders inside folders, a file viewer for any file type, a Trash, share links with QR cards (freeze, expiry, PIN) an encrypted profile with expiry reminders, Smart scan (reads passports, IDs, tax IDs and IBANs from photos and PDFs on your device), drag to arrange and a QR scanner that checks Mappe links before they open work. AI comes next. Mappe is built to be **self-hosted**: each person runs a private copy for their own documents. Follow the [setup guide](docs/SETUP.md).
 
 ## Features
 
@@ -19,6 +19,7 @@ Mappe is a free, open-source personal document vault. Snap or upload a letter, g
 | 2 | Public profile card (like Linktree) with QR, Generate and Freeze | Done (v0.5.0) |
 | 3 | Bank-card style share cards for files and folders: QR, PNG download, freeze with your own message, notes, expiry, PIN, turn off | Done (v0.5.0) |
 | 3 | QR scanner: green for your live Mappe links, red for turned off ones and look-alikes, safe previews of web links, bank transfer and Wi-Fi codes | Done (v0.8.0) |
+| 3 | Drag to arrange everything, drop folders on Home, delete ended share cards, QR codes and Smart scan in PDFs | Done (v0.9.0) |
 | 3 | Card themes | Planned |
 | 4 | AI team (Gemini and Groq free tiers) that searches, reads and summarises your documents | Planned |
 | 5 | Animated landing page and full self-hosting guide | Planned |

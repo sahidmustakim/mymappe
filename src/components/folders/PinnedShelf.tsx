@@ -2,6 +2,8 @@
 
 import type { CSSProperties } from "react";
 import { filesLabel, luminance, sortFolders, type Folder } from "@/lib/folders";
+import { applyOrder } from "@/lib/order";
+import { useArrange } from "@/lib/arrange";
 
 type Props = {
   folders: Folder[];
@@ -9,21 +11,24 @@ type Props = {
   onOpen: (id: string) => void;
   onDragState: (id: string | null) => void;
   onDropData: (id: string, dt: DataTransfer) => void;
+  /** Your own order of the shelf. */
+  order?: string[];
+  onArrange: (ids: string[]) => void;
 };
 
 /** Pinned folders drawn as physical tabbed folders that tip open on hover or while files hover over them. */
-export default function PinnedShelf({ folders, dropping, onOpen, onDragState, onDropData }: Props) {
-  const pinned = sortFolders(
-    folders.filter((f) => f.pinned),
-    "az",
-  );
+export default function PinnedShelf({ folders, dropping, onOpen, onDragState, onDropData, order, onArrange }: Props) {
+  const pinned = applyOrder(sortFolders(folders.filter((f) => f.pinned), "az"), order, (f) => f.id);
+  const arr = useArrange({ ids: pinned.map((f) => f.id), onArrange, layout: "grid", skip: "input,[data-no-arrange]" });
   if (!pinned.length) return <div className="pins"><div className="empty">Pin a folder from its menu to keep it on this shelf.</div></div>;
 
   return (
     <div className="pins">
-      {pinned.map((f) => (
+      {arr.order.map((id) => pinned.find((f) => f.id === id)).filter((f): f is Folder => !!f).map((f) => (
         <button
           key={f.id}
+          {...arr.item(f.id)}
+          aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
           type="button"
           className={`pf${dropping === f.id ? " drop" : ""}`}
           style={{ "--c": f.color, "--tc": luminance(f.color) > 0.55 ? "rgba(0,0,0,.78)" : "#fff" } as CSSProperties}

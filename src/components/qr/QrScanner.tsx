@@ -1,13 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { isPdfFile, readPdf } from "@/lib/pdf";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ShareCheck } from "@/lib/shares";
 import { expiryLabel } from "@/lib/shares";
 import type { FolderStore } from "@/lib/storage/types";
 import { parseQr, type QrResult } from "@/lib/qr/parse";
 import { readCode } from "@/lib/qr/read";
 import { groupIban } from "@/lib/smart/extract";
-import { BankIcon, CloseIcon, GlobeIcon, LockIcon, PhotoIcon, ShieldIcon, TextIcon, TorchIcon, WifiIcon } from "@/components/icons";
+import { BankIcon, CloseIcon, GlobeIcon, LockIcon, PhotoIcon, ShieldIcon, TextIcon, TorchIcon, UploadIcon, WifiIcon } from "@/components/icons";
 
 type Props = {
   store: FolderStore;
@@ -66,6 +67,12 @@ export default function QrScanner({ store, onClose, onShares, say }: Props) {
   const stillCanvas = useRef<HTMLCanvasElement>(null);
   const foundRef = useRef<Found | null>(null);
   const track = useRef<MediaStreamTrack | null>(null);
+  /** On a computer the scanner starts with pictures and PDFs; the webcam only runs when chosen. */
+  const [mode, setMode] = useState<"camera" | "file">(() => (window.matchMedia("(min-width: 900px) and (pointer: fine)").matches ? "file" : "camera"));
+  /** Where the code came from: a file name and, for a PDF, the page. */
+  const [source, setSource] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [over, setOver] = useState(false);
 
   const show = useCallback(
     (text: string) => {
@@ -86,6 +93,7 @@ export default function QrScanner({ store, onClose, onShares, say }: Props) {
 
   // The camera: the back one on phones. Frames are read a few times a second until a code is found.
   useEffect(() => {
+    if (mode !== "camera") return;
     let live = true;
     let stream: MediaStream | null = null;
     let timer = 0;
@@ -119,13 +127,17 @@ export default function QrScanner({ store, onClose, onShares, say }: Props) {
       live = false;
       window.clearTimeout(timer);
       stream?.getTracks().forEach((t) => t.stop());
+      track.current = null;
+      setTorch(null);
+      setCamera("starting");
     };
-  }, [show]);
+  }, [show, mode]);
 
   const again = useCallback(() => {
     foundRef.current = null;
     setFound(null);
     setStill(null);
+    setSource(null);
   }, []);
 
   // Drawn as pixels, so nothing from the picked file becomes an address in the page.
@@ -149,13 +161,38 @@ export default function QrScanner({ store, onClose, onShares, say }: Props) {
     return () => window.removeEventListener("keydown", onKey, true);
   }, [onClose, again]);
 
+  /** A picture, or each page of a PDF until a code turns up. */
   const fromPhoto = async (file: File | undefined) => {
-    if (!file) return;
+    if (!file || busy) return;
+    if (isPdfFile(file)) {
+      setBusy("Reading the PDF…");
+      try {
+        const r = await readPdf(file, { onPage: (n, total) => total > 1 && setBusy(`Looking at page ${n} of ${total}…`) });
+        for (const p of r.read) {
+          const bmp = await createImageBitmap(p.image);
+          const text = await readCode(bmp, true);
+          if (text) {
+            setStill(bmp);
+            setSource(r.pages > 1 ? `${file.name} · page ${p.n}` : file.name);
+            show(text);
+            return;
+          }
+          bmp.close();
+        }
+        say(r.pages > r.read.length ? `No QR code in the first ${r.read.length} pages` : "No QR code found in that PDF");
+      } catch {
+        say("Could not open that PDF");
+      } finally {
+        setBusy(null);
+      }
+      return;
+    }
     try {
       const bmp = await bitmapOf(file);
       const text = await readCode(bmp, true);
       if (text) {
         setStill(bmp);
+        setSource(file.name && file.name !== "image.png" ? file.name : null);
         show(text);
       } else {
         bmp.close();
@@ -165,6 +202,23 @@ export default function QrScanner({ store, onClose, onShares, say }: Props) {
       say("Could not open that picture");
     }
   };
+  const fromPhotoRef = useRef(fromPhoto);
+  useLayoutEffect(() => {
+    fromPhotoRef.current = fromPhoto;
+  });
+
+  // Paste a screenshot or a copied file. Captured here so it never lands in a folder behind the scanner.
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const file = Array.from(e.clipboardData?.files ?? []).find((f) => f.type.startsWith("image/") || isPdfFile(f));
+      if (!file) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (!foundRef.current) void fromPhotoRef.current(file);
+    };
+    window.addEventListener("paste", onPaste, true);
+    return () => window.removeEventListener("paste", onPaste, true);
+  }, []);
 
   const flip = async () => {
     if (torch === null || !track.current) return;
@@ -186,7 +240,31 @@ export default function QrScanner({ store, onClose, onShares, say }: Props) {
   const tone = toneOf(found);
 
   return (
-    <div className={`qs ${tone}${found ? " locked" : ""}${still ? " photo" : ""}${reducedMotion() ? " still" : ""}`} role="dialog" aria-modal="true" aria-label="Scan a QR code">
+    <div
+      className={`qs ${tone}${found ? " locked" : ""}${still || mode === "file" ? " photo" : ""}${mode === "file" ? " filemode" : ""}${over ? " over" : ""}${reducedMotion() ? " still" : ""}`}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Scan a QR code"
+      onDragOver={(e) => {
+        if (!Array.from(e.dataTransfer.types).includes("Files")) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setOver(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
+      }}
+      onDrop={(e) => {
+        if (!Array.from(e.dataTransfer.types).includes("Files")) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setOver(false);
+        const file = Array.from(e.dataTransfer.files).find((f) => f.type.startsWith("image/") || isPdfFile(f));
+        if (!file) return say("Drop a picture or a PDF");
+        if (foundRef.current) again();
+        void fromPhoto(file);
+      }}
+    >
       <video ref={video} className="qs-video" playsInline muted aria-hidden />
       <div className="qs-shade" aria-hidden />
 
@@ -195,6 +273,14 @@ export default function QrScanner({ store, onClose, onShares, say }: Props) {
           <CloseIcon />
         </button>
         <b>Scan a QR code</b>
+        <div className="qs-tabs" role="tablist" aria-label="Read from">
+          <button type="button" role="tab" aria-selected={mode === "camera"} onClick={() => { again(); setMode("camera"); }}>
+            Camera
+          </button>
+          <button type="button" role="tab" aria-selected={mode === "file"} onClick={() => { again(); setMode("file"); }}>
+            Picture or PDF
+          </button>
+        </div>
         {torch !== null ? (
           <button type="button" className="qs-btn" aria-label="Torch" aria-pressed={torch} onClick={() => void flip()}>
             <TorchIcon />
@@ -204,7 +290,7 @@ export default function QrScanner({ store, onClose, onShares, say }: Props) {
         )}
       </div>
 
-      {(camera !== "none" || still) && (
+      {(mode === "camera" ? camera !== "none" || still : still) && (
         <div className="qs-frame" aria-hidden>
           {still && <canvas ref={stillCanvas} />}
           <i />
@@ -214,9 +300,32 @@ export default function QrScanner({ store, onClose, onShares, say }: Props) {
         </div>
       )}
 
-      {!found && (
+      {found && source && <p className="qs-src mono">{source}</p>}
+
+      {!found && mode === "file" && (
+        <div className="qs-drop">
+          <span className="qs-dropic" aria-hidden>
+            <UploadIcon />
+          </span>
+          <b>{busy ?? (over ? "Drop it here" : "Drop a picture or PDF")}</b>
+          <span>Or paste a screenshot with {typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ V" : "Ctrl V"}.</span>
+          <button type="button" className="pill dark big" disabled={!!busy} onClick={() => photo.current?.click()}>
+            Choose a file
+          </button>
+          <p className="qs-safe">
+            <LockIcon />
+            Read on this device. Nothing is uploaded.
+          </p>
+        </div>
+      )}
+
+      {!found && mode === "camera" && (
         <div className="qs-bottom">
-          {camera === "none" ? (
+          {busy ? (
+            <p className="qs-chip" aria-live="polite">
+              {busy}
+            </p>
+          ) : camera === "none" ? (
             <p className="qs-chip wide">No camera here, or it is blocked. Pick a photo or screenshot of the code instead.</p>
           ) : (
             <p className="qs-chip" aria-live="polite">
@@ -226,7 +335,7 @@ export default function QrScanner({ store, onClose, onShares, say }: Props) {
           <div className="qs-row">
             <button type="button" className="qs-wide" onClick={() => photo.current?.click()}>
               <PhotoIcon />
-              From a photo
+              From a photo or PDF
             </button>
           </div>
           <p className="qs-safe">
@@ -239,7 +348,7 @@ export default function QrScanner({ store, onClose, onShares, say }: Props) {
       <input
         ref={photo}
         type="file"
-        accept="image/*"
+        accept="image/*,application/pdf"
         hidden
         onChange={(e) => {
           void fromPhoto(e.target.files?.[0]);

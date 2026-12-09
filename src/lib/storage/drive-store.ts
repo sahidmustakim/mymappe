@@ -4,6 +4,7 @@ import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, formatBytes, mimeOf } from "@/lib/u
 import type { Profile, Share, ShareCheck } from "@/lib/shares";
 import type { ProfileItem } from "@/lib/profile";
 import type { FileNote, FoundFile } from "@/lib/smart/notes";
+import type { Orders } from "@/lib/order";
 import type { FolderStore, UploadResult } from "./types";
 
 export class StoreError extends Error {}
@@ -147,6 +148,12 @@ export function createDriveStore(): FolderStore {
     },
     async saveProfile(profile) {
       return (await api<{ profile: Profile }>("/api/profile", { method: "PUT", body: JSON.stringify(profile) })).profile;
+    },
+    async getOrders() {
+      return (await api<{ orders: Orders }>("/api/orders")).orders;
+    },
+    async saveOrder(key, ids) {
+      await api("/api/orders", { method: "PUT", body: JSON.stringify({ key, ids }) });
     },
     async listProfileItems() {
       return (await api<{ items: ProfileItem[] }>("/api/profile/items")).items;

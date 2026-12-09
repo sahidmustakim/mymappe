@@ -1,5 +1,6 @@
 "use client";
 
+import { pdfLines, readPdf, scannedPages } from "@/lib/pdf";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FileItem } from "@/lib/folders";
 import type { ProfileItem, ProfileItemInput } from "@/lib/profile";
@@ -14,6 +15,8 @@ type Props = {
   store: FolderStore;
   /** The photos as picked, before any scan-to-PDF conversion. */
   images: File[];
+  /** Or a PDF: its text pages are read directly and its scanned pages like photos. */
+  pdf?: File;
   /** The saved file the text belongs to (the PDF for a scan). Null if the upload failed. */
   saved: Promise<FileItem | null>;
   onClose: () => void;
@@ -35,7 +38,7 @@ const fieldKey = (fi: number, key: string) => `${fi}:${key}`;
  * can confirm with a check digit, and keeps the rest of the text with the file for search and Details.
  * Nothing goes into the Profile until the person taps Add.
  */
-export default function SmartScan({ store, images, saved, onClose, onAdded, onTurnOff }: Props) {
+export default function SmartScan({ store, images, pdf, saved, onClose, onAdded, onTurnOff }: Props) {
   const [phase, setPhase] = useState<Phase>("reading");
   const [step, setStep] = useState(0);
   const [result, setResult] = useState<ScanResult | null>(null);
@@ -43,13 +46,18 @@ export default function SmartScan({ store, images, saved, onClose, onAdded, onTu
   const [editing, setEditing] = useState<string | null>(null);
   const [remind, setRemind] = useState(true);
   const [busy, setBusy] = useState(false);
-  const preview = useMemo(() => URL.createObjectURL(images[0]), [images]);
+  /** The picked photo, or the first page of the PDF once it is drawn. */
+  const [pdfPreview, setPdfPreview] = useState<string | null>(null);
+  const [pageNote, setPageNote] = useState<string | null>(null);
+  const photoUrl = useMemo(() => (images[0] ? URL.createObjectURL(images[0]) : null), [images]);
+  const preview = photoUrl ?? pdfPreview;
+  useEffect(() => () => void (photoUrl && URL.revokeObjectURL(photoUrl)), [photoUrl]);
+  useEffect(() => () => void (pdfPreview && URL.revokeObjectURL(pdfPreview)), [pdfPreview]);
   const closeRef = useRef(onClose);
   useEffect(() => {
     closeRef.current = onClose;
   }, [onClose]);
 
-  useEffect(() => () => URL.revokeObjectURL(preview), [preview]);
 
   useEffect(() => {
     let live = true;
@@ -58,7 +66,18 @@ export default function SmartScan({ store, images, saved, onClose, onAdded, onTu
         // Step 1 is the first load of the reader; it is quick once the files are cached.
         const t = window.setTimeout(() => live && setStep((s) => Math.max(s, 1)), 900);
         const lines = [];
-        for (const img of images) {
+        let pages: Blob[] = images;
+        if (pdf) {
+          const r = await readPdf(pdf, {
+            onPage: (n, total) => live && setPageNote(total > 1 ? `Page ${n} of ${total}` : null),
+          });
+          if (!live) return;
+          if (r.read[0]) setPdfPreview(URL.createObjectURL(r.read[0].image));
+          lines.push(...pdfLines(r));
+          pages = scannedPages(r).map((p) => p.image);
+          if (r.pages > r.read.length) setPageNote(`The first ${r.read.length} of ${r.pages} pages`);
+        }
+        for (const img of pages) {
           lines.push(...(await readText(img)));
           if (!live) return;
           setStep(1);
@@ -87,7 +106,7 @@ export default function SmartScan({ store, images, saved, onClose, onAdded, onTu
     return () => {
       live = false;
     };
-  }, [images, saved, store]);
+  }, [images, pdf, saved, store]);
 
   useEffect(() => {
     if (phase !== "nothing") return;
@@ -145,12 +164,12 @@ export default function SmartScan({ store, images, saved, onClose, onAdded, onTu
             <div className="ss-photo">
               {/* The picked photo, shown from memory. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={preview} alt="" />
+              {preview && <img src={preview} alt="" />}
               <span className="ss-line" aria-hidden />
             </div>
             <div className="ss-status">
               <b>Reading your document</b>
-              <span className="mono">{images.length > 1 ? `${images.length} pages` : images[0].name}</span>
+              <span className="mono">{pdf ? (pageNote ?? pdf.name) : images.length > 1 ? `${images.length} pages` : images[0].name}</span>
             </div>
             <div className="ss-bar" aria-hidden>
               <i style={{ width: `${Math.round((step / 3) * 100)}%` }} />

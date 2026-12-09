@@ -1,5 +1,7 @@
 "use client";
 
+import { applyOrder, type Orders } from "@/lib/order";
+import { useArrange } from "@/lib/arrange";
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import Sheet from "@/components/files/Sheet";
 import { ChevronLeftIcon, ChevronRightIcon, LinkIcon, PlusIcon } from "@/components/icons";
@@ -49,6 +51,9 @@ type Props = {
   onBack: () => void;
   onAccount: () => void;
   say: (msg: string) => void;
+  /** Your own order of sections and of the items in each. */
+  orders: Orders;
+  onArrange: (key: string, ids: string[]) => void;
 };
 
 const REVEAL_MS = 30_000;
@@ -141,7 +146,8 @@ export default function ProfileView(props: Props) {
       ) : section ? (
         <SectionPage
           section={section}
-          items={items.filter((i) => i.section === section.key)}
+          items={applyOrder(items.filter((i) => i.section === section.key), props.orders[`profile:${section.key}`], (i) => i.id)}
+          onArrange={(ids) => props.onArrange(`profile:${section.key}`, ids)}
           shown={shown}
           onAdd={() => setEdit({ section, item: null })}
           onEdit={(item) => setEdit({ section, item })}
@@ -188,7 +194,9 @@ const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 /* ---------- Home: you, reminders, sections, public card ---------- */
 
-function HomePage({ user, items, profile, onPage, onAccount }: Props & { items: ProfileItem[] }) {
+function HomePage({ user, items, profile, onPage, onAccount, orders, onArrange }: Props & { items: ProfileItem[] }) {
+  const sections = applyOrder([...SECTIONS], orders["profile-sections"], (s) => s.key);
+  const secArr = useArrange({ ids: sections.map((s) => s.key), onArrange: (ids) => onArrange("profile-sections", ids), layout: "grid", skip: "input,[data-no-arrange]" });
   const name = profile?.name || user?.name || "Your profile";
   const initials = name
     .split(/\s+/)
@@ -260,10 +268,10 @@ function HomePage({ user, items, profile, onPage, onAccount }: Props & { items: 
         <span className="mono">{SECTIONS.length}</span>
       </div>
       <div className="pf-tiles">
-        {SECTIONS.map((s) => {
+        {secArr.order.map((k) => SECTIONS.find((s) => s.key === k)!).map((s) => {
           const n = items.filter((i) => i.section === s.key).length;
           return (
-            <button key={s.key} type="button" className={`pf-tile${n ? " glass" : " empty"}`} style={{ "--c": s.color } as CSSProperties} onClick={() => onPage(s.key)}>
+            <button key={s.key} type="button" {...secArr.item(s.key)} aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight" className={`pf-tile${n ? " glass" : " empty"}`} style={{ "--c": s.color } as CSSProperties} onClick={() => onPage(s.key)}>
               <span className="pf-ic" aria-hidden>
                 {ICONS[s.key]}
               </span>
@@ -318,9 +326,11 @@ function SectionPage({
   onToggle,
   onCopy,
   onOpenFile,
+  onArrange,
 }: {
   section: Section;
   items: ProfileItem[];
+  onArrange: (ids: string[]) => void;
   shown: Record<string, string>;
   onAdd: () => void;
   onEdit: (i: ProfileItem) => void;
@@ -329,6 +339,9 @@ function SectionPage({
   onOpenFile: (f: NonNullable<ProfileItem["file"]>) => void;
 }) {
   const now = useToday();
+  const arr = useArrange({ ids: items.map((i) => i.id), onArrange, skip: "input,.pf-acts button,.pf-scan,[data-no-arrange]" });
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const ordered = arr.order.map((id) => byId.get(id)).filter((i): i is ProfileItem => !!i);
   return (
     <div className="pf-sec">
       <section className="fvh">
@@ -352,14 +365,14 @@ function SectionPage({
         </button>
       ) : section.look === "wallet" ? (
         <div className="pf-wallet">
-          {items.map((i) => {
+          {ordered.map((i) => {
             const tone = toneOf(i);
             const days = i.expires ? daysUntil(i.expires, now) : null;
             const chip = days == null ? (section.expires ? "No expiry" : null) : days < 0 ? "Expired" : days <= 90 ? `in ${days} days` : "Valid";
             const facts = factsOf(section, i);
             const open = shown[i.id] != null;
             return (
-              <article key={i.id} className={`pf-idc${tone.light ? " light" : ""}`} style={{ "--bg": tone.bg } as CSSProperties}>
+              <article key={i.id} {...arr.item(i.id)} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" className={`pf-idc${tone.light ? " light" : ""}`} style={{ "--bg": tone.bg } as CSSProperties}>
                 <button type="button" className="pf-hit" aria-label={`Edit ${itemTitle(i)}`} onClick={() => onEdit(i)} />
                 <div className="pf-idtop">
                   <div>
@@ -407,8 +420,8 @@ function SectionPage({
         </div>
       ) : (
         <div className="pf-rows glass">
-          {items.map((i) => (
-            <button key={i.id} type="button" className="pf-row" onClick={() => onEdit(i)}>
+          {ordered.map((i) => (
+            <button key={i.id} type="button" className="pf-row" {...arr.item(i.id)} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" onClick={() => onEdit(i)}>
               {section.key === "phones" ? <Flag c={countryOf(i.fields.country)} /> : <span className="pf-ic sm" style={{ "--c": section.color } as CSSProperties} aria-hidden>{ICONS[section.key]}</span>}
               <span className="pf-tt">
                 <b className={section.key === "phones" ? "pf-mono" : ""}>{itemTitle(i)}</b>

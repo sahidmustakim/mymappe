@@ -55,3 +55,4 @@ credentials*.json
 # Smart scan: copied from node_modules by scripts/ocr-assets.mjs
 /public/ocr/ort/
 /public/ocr/worker.js
+/public/pdfjs/

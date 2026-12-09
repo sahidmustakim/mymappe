@@ -230,6 +230,7 @@ Keep a private backup of `ENCRYPTION_KEY`, for example in a password manager. If
 | "Your session ended" | Sign in again. Happens if you removed Mappe's access in your Google account. |
 | "Something went wrong on our side" | Check `DATABASE_URL` and `ENCRYPTION_KEY`. In Vercel, open the deployment's **Logs**. |
 | Smart scan says "This browser could not run the reader" | It needs WebAssembly and module workers (any current Chrome, Edge, Firefox or Safari). Check that `public/ocr` was filled at build time: `npm run build` runs `scripts/ocr-assets.mjs`. |
+| PDFs are not read, or the scanner says "Could not open that PDF" | The same script copies pdf.js's worker to `public/pdfjs`. Run `npm run build` again and check that `public/pdfjs/pdf.worker.min.mjs` exists. |
 | Still in demo mode after deploying | One of the variables in section 7 is missing. All six are needed. |
 
 ---
