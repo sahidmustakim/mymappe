@@ -6,6 +6,12 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-10
+
+### Fixed
+- The QR scanner reads codes saved from the web: see-through backgrounds, codes with no white border and small codes. SVG pictures open too.
+- A picked photo shows whole inside the corners, and the camera picture behind it is hidden.
+
 ## [0.8.0] - 2026-12-10
 
 ### Added
