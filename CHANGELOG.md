@@ -6,6 +6,18 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-10
+
+### Added
+- **Mappe's own date picker, in six looks.** The Issued and Expires fields open it instead of the browser's calendar. Pick a look under Account → Date picker, where each one is drawn live:
+  - **Glass:** frosted, like the rest of Mappe.
+  - **Minimal:** thin lines.
+  - **Bold:** the chosen date, big.
+  - **Paper:** a red tear-off desk calendar.
+  - **Neon:** dark, with a glow.
+  - **Wheel:** spin day, month and year.
+- Tap the title to jump to months and years. Quick buttons set +1, +5 or +10 years for an expiry, or years ago for an issue date. Arrow keys, Page Up and Down, and Enter work too. On phones it opens as a bottom sheet.
+
 ## [1.0.2] - 2026-12-10
 
 ### Fixed
