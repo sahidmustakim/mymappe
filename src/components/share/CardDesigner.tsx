@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type WheelEvent } from "react";
 import type { FileItem } from "@/lib/folders";
 import { CARD_DESIGNS, DETAIL_FIELDS, SOFT_COLORS, STRONG_COLORS, type CardCover, type CardDesign, type CardDetails, type ShareKind } from "@/lib/shares";
-import { COVER_ASPECT, Cover } from "./CardFace";
+import { COVER_ASPECT, Cover, safeImageSrc } from "./CardFace";
 
 export type CardLook = { design: CardDesign; color: string; details: CardDetails };
 
@@ -131,7 +131,7 @@ export default function CardDesigner({
                     onClick={() => set({ details: { ...look.details, cover: { fileId: f.id, zoom: 1, x: 0.5, y: 0.5 } } })}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={imgSrc(f)} alt="" loading="lazy" />
+                    <img src={safeImageSrc(imgSrc(f)) ?? undefined} alt="" loading="lazy" />
                   </button>
                 ))}
               </div>
@@ -233,7 +233,7 @@ function Crop({ src, aspect, cover, onCover }: { src: string; aspect: number; co
         </span>
         {/* Measures the photo once, for the drag maths. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={src} alt="" hidden onLoad={(e) => setNatural({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />
+        <img src={safeImageSrc(src) ?? undefined} alt="" hidden onLoad={(e) => setNatural({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />
       </div>
       <label className="cdes-zoom">
         <span>Zoom</span>

@@ -29,8 +29,19 @@ export const SnowIcon = () => (
   </svg>
 );
 
+/**
+ * Only photo addresses Mappe makes itself: its own paths (/api/files/…, /s/…) or the demo's in-browser blob: links.
+ * Anything else is dropped, so no outside or script address can ever reach an <img>.
+ */
+const OWN_IMAGE = /^(\/(api\/files|s)\/[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*(\?download=1)?|blob:https?:\/\/[^\s"'<>]+)$/;
+export function safeImageSrc(src: string | null | undefined): string | null {
+  if (typeof src !== "string" || !OWN_IMAGE.test(src)) return null;
+  return src;
+}
+
 /** A cropped photo: same maths as the PNG, so what you set is what you download. */
-export function Cover({ src, cover, className }: { src: string | null; cover?: CardCover; className?: string }) {
+export function Cover({ src: raw, cover, className }: { src: string | null; cover?: CardCover; className?: string }) {
+  const src = safeImageSrc(raw);
   if (!src || !cover) return <span className={`cv-ph ${className ?? ""}`} aria-hidden />;
   const pos = `${cover.x * 100}% ${cover.y * 100}%`;
   return (
