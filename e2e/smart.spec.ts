@@ -151,7 +151,7 @@ test.describe("Smart scan in the app", () => {
     await expect(note).toContainText("Passport: check digits match", { timeout: 90_000 });
     await expect(note).toContainText(/Filled \d+ fields above/);
     await expect(sheet.getByLabel("Number", { exact: true })).toHaveValue("A00000000");
-    await expect(sheet.getByLabel("Expires (optional)")).toHaveValue("2031-03-03");
+    await expect(sheet.getByRole("button", { name: /^Expires: / })).toHaveAccessibleName("Expires: 3 March 2031");
     await sheet.screenshot({ path: "test-results/profile-scan.png" });
     await sheet.getByRole("button", { name: "Save" }).click();
     await expect(toast(page)).toContainText("ID added");

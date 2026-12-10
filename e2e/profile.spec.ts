@@ -28,7 +28,16 @@ test("IDs: numbers stay hidden until the eye, and a permit that expires soon sho
   await sheet.getByLabel("Country (optional)").selectOption("DE");
   await sheet.getByLabel("Detail (optional)").fill("Blue Card");
   await sheet.getByLabel("Number", { exact: true }).fill("C01X00T47");
-  await sheet.getByLabel("Expires (optional)").fill(inDays(40));
+  // Mappe's own calendar: it opens on today; the keyboard moves 5 weeks and 5 days.
+  await sheet.getByRole("button", { name: /^Expires: no date/ }).click();
+  const cal = page.getByRole("dialog", { name: "Choose Expires" });
+  await expect(cal.locator("[data-cursor]")).toBeFocused();
+  for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowDown");
+  for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await expect(cal).toHaveCount(0);
+  const [y, m, d] = inDays(40).split("-").map(Number);
+  await expect(sheet.getByRole("button", { name: /^Expires: / })).toHaveAccessibleName(`Expires: ${d} ${new Date(y, m - 1, 1).toLocaleString("en-GB", { month: "long" })} ${y}`);
   await expect(sheet.getByLabel("Remind me before it expires")).toBeChecked();
   await sheet.getByRole("button", { name: "Save" }).click();
   await expect(toast(page)).toContainText("ID added");
