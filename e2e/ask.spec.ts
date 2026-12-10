@@ -38,6 +38,14 @@ test.describe("Ask Mappe, without a browser", () => {
     expect(out).toContain("[ID lines hidden]");
   });
 
+  test("online-banking logins are hidden, the BIC and bank name stay", () => {
+    const out = mask(["Deutsche Bank ID QWERTZUI", "Kundennummer: 123456789012", "Login-ID abc12", "BIC DEUTDEDBESS", "Ihre Deutsche Bank Card"].join("\n"));
+    for (const secret of ["QWERTZUI", "123456789012", "abc12"]) expect(out).not.toContain(secret);
+    expect(out).toContain("Deutsche Bank ID [login hidden]");
+    expect(out).toContain("BIC DEUTDEDBESS");
+    expect(out).toContain("Ihre Deutsche Bank Card");
+  });
+
   test("the Finder ranks the file that answers, and names count", () => {
     const docs = [
       { id: "1", name: "Mietvertrag.pdf", folder: "Home", text: "Der Mietvertrag endet am 31.03.2028. Kündigungsfrist drei Monate." },

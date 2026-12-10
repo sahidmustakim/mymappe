@@ -6,6 +6,12 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-10
+
+### Fixed
+- **Online-banking logins stay private.** Before any text goes to an AI, Ask Mappe now also hides the value after labels like "Deutsche Bank ID", "Kundennummer", "Login-ID" or "Benutzername", even when it is only letters. The BIC and the bank's name stay.
+- **Smart scan names the bank.** A bank letter now fills in the Bank field, read from the letter or from the BIC (Deutsche Bank, Sparkasse, Commerzbank, ING, N26 and others).
+
 ## [1.3.0] - 2026-12-10
 
 ### Added

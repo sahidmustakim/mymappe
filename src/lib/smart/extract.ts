@@ -354,6 +354,19 @@ const EXPIRY = /(gültig bis|gueltig bis|valid until|valid to|date of expiry|exp
 
 // ---------- all together ----------
 
+/** Banks named on the letter, or known from the first four letters of the BIC. */
+const BANK_NAMES = ["Deutsche Bank", "Commerzbank", "Postbank", "Sparkasse", "Volksbank", "Raiffeisenbank", "HypoVereinsbank", "Targobank", "Santander", "comdirect", "Consorsbank", "DKB", "ING", "N26", "Revolut", "Trade Republic", "Wise", "bunq", "Qonto"];
+const BIC_BANKS: Record<string, string> = {
+  DEUT: "Deutsche Bank", COBA: "Commerzbank", DRES: "Commerzbank", PBNK: "Postbank", HYVE: "HypoVereinsbank",
+  CMCI: "Targobank", SCFB: "Santander", COBM: "comdirect", CSDB: "Consorsbank", INGD: "ING", NTSB: "N26",
+  REVO: "Revolut", TRBK: "Trade Republic", TRWI: "Wise", BUNQ: "bunq", QNTO: "Qonto", GENO: "Volksbank",
+};
+export function bankName(text: string, bic?: string): string | null {
+  for (const name of BANK_NAMES) if (new RegExp(`(^|[^A-Za-z])${name}([^A-Za-z]|$)`).test(text)) return name;
+  if (bic && BIC_BANKS[bic.slice(0, 4)]) return BIC_BANKS[bic.slice(0, 4)];
+  return null;
+}
+
 export function extract(lines: Line[]): ScanResult {
   const text = lines.map((l) => l.text).join("\n");
   const rest: ScanResult["rest"] = [];
@@ -386,10 +399,11 @@ export function extract(lines: Line[]): ScanResult {
 
   for (const { iban } of findIbans(text)) {
     const bic = text.toUpperCase().match(/\b(?:BIC|SWIFT)\W{0,3}([A-Z]{4}[A-Z]{2}[A-Z0-9]{2}(?:[A-Z0-9]{3})?)\b/);
+    const bank = bankName(text, bic?.[1]);
     findings.push({
       section: "bank", title: "Bank account", kicker: `IBAN · ${countryName(iban[0].slice(0, 2)).toUpperCase()}`, checked: iban.length === 1,
       fields: [
-        { key: "bank", label: "Bank", value: "", shown: "", unsure: true },
+        bank ? { key: "bank", label: "Bank", value: bank, shown: bank } : { key: "bank", label: "Bank", value: "", shown: "", unsure: true },
         { key: "secret", label: "IBAN", value: iban[0], shown: groupIban(iban[0]), mono: true, ...(iban.length > 1 ? { choices: iban } : {}) },
         ...(bic ? [{ key: "bic", label: "BIC", value: bic[1], shown: bic[1], mono: true }] : []),
       ],
