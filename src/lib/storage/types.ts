@@ -1,3 +1,4 @@
+import type { AskEvent, AskStatus, AskTurn, Explanation, Reminder } from "@/lib/ask/types";
 import type { FileItem, Folder, FolderContents, TrashItem } from "@/lib/folders";
 import type { Profile, Share, ShareCheck, ShareInput, SharePatch } from "@/lib/shares";
 import type { ProfileItem, ProfileItemInput } from "@/lib/profile";
@@ -72,4 +73,12 @@ export interface FolderStore {
   /** Your own order of lists, by key (home, pinned, folders:<id>, files:<id>, profile:<section>, shares). */
   getOrders(): Promise<Orders>;
   saveOrder(key: string, ids: string[]): Promise<void>;
+  /** v1.0 Ask Mappe: one question, each step of the team reported through onEvent. */
+  ask(question: string, history: AskTurn[], onEvent: (e: AskEvent) => void): Promise<void>;
+  askStatus(): Promise<AskStatus>;
+  /** A read file explained in plain words. */
+  explain(fileId: string): Promise<Explanation>;
+  listReminders(): Promise<Reminder[]>;
+  addReminder(r: Omit<Reminder, "id">): Promise<Reminder>;
+  deleteReminder(id: string): Promise<void>;
 }

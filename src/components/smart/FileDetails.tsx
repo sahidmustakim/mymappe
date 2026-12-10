@@ -7,6 +7,7 @@ import type { FileNote } from "@/lib/smart/notes";
 import type { FolderStore } from "@/lib/storage/types";
 import { isImage } from "@/lib/smart/ocr";
 import { isPdf } from "@/lib/folders";
+import Explained from "@/components/ask/Explained";
 import { ChevronRightIcon, CloseIcon, CopyIcon, SearchIcon, ShieldIcon } from "@/components/icons";
 
 type Props = {
@@ -24,7 +25,7 @@ type Props = {
 export default function FileDetails({ store, file, onClose, onProfile, onRead, say }: Props) {
   // Keyed by file id, so a stale answer for another file is never shown.
   const [loaded, setLoaded] = useState<{ id: string; note: FileNote | null; items: ProfileItem[] } | null>(null);
-  const [tab, setTab] = useState<"details" | "text">("details");
+  const [tab, setTab] = useState<"details" | "explained" | "text">("details");
   const [find, setFind] = useState("");
   const [forget, setForget] = useState(false);
 
@@ -90,6 +91,9 @@ export default function FileDetails({ store, file, onClose, onProfile, onRead, s
               <button type="button" role="tab" aria-selected={tab === "details"} onClick={() => setTab("details")}>
                 Details
               </button>
+              <button type="button" role="tab" aria-selected={tab === "explained"} onClick={() => setTab("explained")}>
+                Explained
+              </button>
               <button type="button" role="tab" aria-selected={tab === "text"} onClick={() => setTab("text")}>
                 Full text
               </button>
@@ -130,6 +134,8 @@ export default function FileDetails({ store, file, onClose, onProfile, onRead, s
               )}
               {note && !note.rest.length && !data.items.length && <p className="fdet-muted">Nothing with a check digit was found. The full text is kept for search.</p>}
             </div>
+          ) : tab === "explained" && note ? (
+            <Explained store={store} file={file} text={note.text} say={say} />
           ) : (
             <div className="fdet-body">
               <label className="fdet-find">

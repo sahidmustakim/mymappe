@@ -1,3 +1,6 @@
+import { findPassages, termsOf } from "@/lib/ask/find";
+import { profileAnswer } from "@/lib/ask/local";
+import type { Reminder } from "@/lib/ask/types";
 import { MAX_NAME, STARTER_FOLDERS, safeColor, type FileItem, type Folder, type TrashItem } from "@/lib/folders";
 import { mimeOf } from "@/lib/uploads";
 import { DEFAULT_SHOW, EMPTY_PROFILE, expiresFrom, shareState, toShareCheck, type Profile, type Share } from "@/lib/shares";
@@ -383,6 +386,55 @@ export function createDemoStore(): FolderStore {
       if (!i) throw new Error("Not found");
       return demoSecrets.get(id) ?? "";
     },
+    // Ask Mappe in the demo: the Profile answers work; there is no AI, so files are only found, not read.
+    async ask(question, _history, onEvent) {
+      const items = await this.listProfileItems();
+      const local = profileAnswer(question, items);
+      if (local) {
+        onEvent({ type: "step", who: "finder", state: "done", text: "Read your Profile, no AI needed" });
+        return onEvent({ type: "answer", ...local, sent: null, local: true });
+      }
+      const list = all();
+      const docs = [...files.values()]
+        .filter((d) => !d.deletedAt && !gone(list, d.folderId))
+        .map((d) => {
+          const n = demoNotes.get(d.item.id);
+          return { id: d.item.id, name: d.item.name, folder: byId(list, d.folderId)?.name ?? "", folderId: d.folderId, text: n ? [n.title ?? "", n.text].join("\n") : "" };
+        });
+      const found = findPassages(docs, termsOf(question));
+      onEvent({ type: "step", who: "planner", state: "skip", text: "Demo: no Planner" });
+      onEvent({ type: "step", who: "finder", state: "done", text: `Searched ${docs.length} files and your Profile, ${found.length} match` });
+      onEvent({ type: "step", who: "reader", state: "skip", text: "Demo: no AI" });
+      onEvent({
+        type: "answer",
+        text: found.length
+          ? ["The demo has no AI, so it can only point to files. These match:", ...found.map((p, k) => `- **${p.doc.name}** in ${p.doc.folder} [${k + 1}]`)].join("\n")
+          : "The demo has no AI, and no file matched. On your own copy of Mappe the Reader answers from your documents.",
+        sources: found.map((p, k) => ({ n: k + 1, kind: "file" as const, id: p.doc.id, title: p.doc.name, detail: p.doc.folder, folderId: p.doc.folderId })),
+        action: null,
+        sent: null,
+        local: true,
+      });
+    },
+    async askStatus() {
+      return { reader: false, planner: false, used: 0, limit: 250, demo: true };
+    },
+    async explain() {
+      throw new Error("Explained needs your own copy of Mappe with an AI key. The demo has none.");
+    },
+    async listReminders() {
+      return demoReminders();
+    },
+    async addReminder(r) {
+      const list = demoReminders();
+      if (list.length >= 300) throw new Error("You have too many reminders");
+      const made = { ...r, id: crypto.randomUUID() };
+      localStorage.setItem(REMINDERS_KEY, JSON.stringify([...list, made].sort((a, b) => a.date.localeCompare(b.date))));
+      return made;
+    },
+    async deleteReminder(id) {
+      localStorage.setItem(REMINDERS_KEY, JSON.stringify(demoReminders().filter((x) => x.id !== id)));
+    },
   };
 }
 
@@ -449,3 +501,16 @@ const publicPart = (s: DemoShare): Share => {
   return copy as Share;
 };
 const randomSlug = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"[b % 62]).join("");
+
+const REMINDERS_KEY = "mappe:demo-reminders";
+/** Demo reminders live in this browser only, checked on read. */
+function demoReminders(): Reminder[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(REMINDERS_KEY) ?? "[]") as unknown;
+    return Array.isArray(v)
+      ? v.filter((r): r is Reminder => !!r && typeof r.id === "string" && typeof r.title === "string" && typeof r.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.date))
+      : [];
+  } catch {
+    return [];
+  }
+}

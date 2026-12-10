@@ -4,7 +4,7 @@ Your papers, your links and your share cards, kept in **your own Google Drive**.
 
 Mappe is a free, open-source personal document vault. Snap or upload a letter, give it a name, and it lands in the right folder of your own Drive. Share any part of it as a bank-card style link or QR code that expires when you say.
 
-> **Status:** v0.9.1. Google sign-in, real Drive storage, folders inside folders, a file viewer for any file type, a Trash, share links with QR cards (freeze, expiry, PIN) an encrypted profile with expiry reminders, Smart scan (reads passports, IDs, tax IDs and IBANs from photos and PDFs on your device), drag to arrange and a QR scanner that checks Mappe links before they open work. AI comes next. Mappe is built to be **self-hosted**: each person runs a private copy for their own documents. Follow the [setup guide](docs/SETUP.md).
+> **Status:** v1.0.0. Google sign-in, real Drive storage, folders inside folders, a file viewer for any file type, a Trash, share links with QR cards (freeze, expiry, PIN) an encrypted profile with expiry reminders, Smart scan (reads passports, IDs, tax IDs and IBANs from photos and PDFs on your device), drag to arrange, a QR scanner that checks Mappe links before they open, and Ask Mappe, an AI team that answers from your own documents, work. Mappe is built to be **self-hosted**: each person runs a private copy for their own documents. Follow the [setup guide](docs/SETUP.md).
 
 ## Features
 
@@ -22,7 +22,7 @@ Mappe is a free, open-source personal document vault. Snap or upload a letter, g
 | 3 | Drag to arrange everything, drop folders on Home, delete ended share cards, QR codes and Smart scan in PDFs | Done (v0.9.0) |
 | 3 | PDF reading screen with outlined finds and Find in text; a scan attached in a Profile form fills it | Done (v0.9.1) |
 | 3 | Card themes | Planned |
-| 4 | AI team (Gemini and Groq free tiers) that searches, reads and summarises your documents | Planned |
+| 4 | Ask Mappe: an AI team (Gemini and Groq free tiers) that searches, reads and explains your documents, with sources, masked numbers and reminders that wait for your tap | Done (v1.0.0) |
 | 5 | Animated landing page and full self-hosting guide | Planned |
 
 ## Where your data lives

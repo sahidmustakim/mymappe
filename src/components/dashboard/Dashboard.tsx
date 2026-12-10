@@ -51,6 +51,11 @@ import FolderPicker from "@/components/files/FolderPicker";
 import FolderView from "@/components/files/FolderView";
 import Menu, { type MenuItem } from "@/components/files/Menu";
 import Sheet from "@/components/files/Sheet";
+import AskPanel, { SparkIcon } from "@/components/ask/AskPanel";
+import AskSettingsSheet from "@/components/ask/AskSettingsSheet";
+import { REMINDER_EVENT } from "@/components/ask/Explained";
+import { DEFAULTS as ASK_DEFAULTS, loadAskSettings, saveAskSettings, type AskSettings } from "@/lib/ask/settings";
+import type { AskSource, AskStatus, Reminder } from "@/lib/ask/types";
 
 type Toast = { id: number; msg: string; undo?: () => void };
 type Picker = { title: string; action: string; current?: string | null; start?: Crumb[]; onPick: (c: Crumb) => void };
@@ -146,6 +151,12 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
   const [shareSheet, setShareSheet] = useState<{ target: ShareTarget; existing: Share | null } | null>(null);
   /* v0.9: your own order of lists, by key. */
   const [orders, setOrders] = useState<Orders>({});
+  /* v1.0: Ask Mappe. */
+  const [askOpen, setAskOpen] = useState(false);
+  const [askSheet, setAskSheet] = useState(false);
+  const [askSettings, setAskSettings] = useState<AskSettings>(ASK_DEFAULTS);
+  const [askStatus, setAskStatus] = useState<AskStatus | null>(null);
+  const [reminders, setReminders] = useState<Reminder[]>([]);
   const [confirm, setConfirm] = useState<{ title: string; body: string; action: string; run: () => void } | null>(null);
   const filesRef = useRef<HTMLDivElement>(null);
   const trashRef = useRef<HTMLDivElement>(null);
@@ -188,6 +199,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
         setGreeting(first ? `${g}, ${first}` : g);
         setKeepOriginal(localStorage.getItem(KEEP_KEY) === "1");
         setSmartOn(localStorage.getItem(SMART_KEY) !== "0");
+        setAskSettings(loadAskSettings());
       })
       .catch(() => {
         setFolders([]);
@@ -196,6 +208,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
     if (mode === "drive") loadUsage();
     store?.listTrash().then((t) => setTrashCount(t.length), () => {});
     store?.listProfileItems().then(setItems, () => {});
+    store?.listReminders().then(setReminders, () => {});
     if ("chrome" in window) document.documentElement.classList.add("lgx");
   }, [store, mode, user, loadUsage]);
 
@@ -258,6 +271,31 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
       store?.getProfile().then(setProfile, () => {});
     },
     [go, store],
+  );
+
+  useEffect(() => {
+    const add = (e: Event) => {
+      const r = (e as CustomEvent<Reminder>).detail;
+      setReminders((all) => [...all.filter((x) => x.id !== r.id), r].sort((a, b) => a.date.localeCompare(b.date)));
+    };
+    window.addEventListener(REMINDER_EVENT, add);
+    return () => window.removeEventListener(REMINDER_EVENT, add);
+  }, []);
+
+  const openAsk = useCallback(() => {
+    setAskOpen(true);
+    store?.askStatus().then(setAskStatus, () => {});
+  }, [store]);
+
+  const openSource = useCallback(
+    (src: AskSource) => {
+      if (src.kind === "profile") return goProfile((src.section ?? null) as ProfilePage);
+      if (!src.folderId) return;
+      setAskOpen(false);
+      openAfter.current = src.id;
+      go(src.folderId);
+    },
+    [go, goProfile],
   );
 
   const goTrash = useCallback(
@@ -1212,6 +1250,11 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
             }}
           />
         </label>
+        {askSettings.on && (
+          <button type="button" className="qbtn ask-btn" aria-label="Ask Mappe" title="Ask Mappe" onClick={openAsk}>
+            <SparkIcon />
+          </button>
+        )}
         <button type="button" className="qbtn" aria-label="Scan a QR code" title="Scan a QR code" onClick={() => setQr(true)}>
           <QrIcon />
         </button>
@@ -1248,6 +1291,11 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
           onSmart={(v) => {
             setSmartOn(v);
             localStorage.setItem(SMART_KEY, v ? "1" : "0");
+          }}
+          onAskSettings={() => {
+            setAccount(false);
+            setAskSheet(true);
+            store?.askStatus().then(setAskStatus, () => {});
           }}
           onClose={() => setAccount(false)}
         />
@@ -1350,6 +1398,30 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
               </div>
             )}
           </section>
+
+          {reminders
+            .filter((r) => today && daysUntil(r.date, today) <= 0)
+            .map((r) => (
+              <div key={r.id} className="pf-due home rem">
+                <span className="pf-dueic" aria-hidden>
+                  <SparkIcon />
+                </span>
+                <span>
+                  <b>{r.title}</b>
+                  <small>Reminder from Ask Mappe · {niceDate(r.date)}</small>
+                </span>
+                <button
+                  type="button"
+                  className="pill"
+                  onClick={() => {
+                    setReminders((all) => all.filter((x) => x.id !== r.id));
+                    store?.deleteReminder(r.id).catch(() => say("Could not remove the reminder"));
+                  }}
+                >
+                  Done
+                </button>
+              </div>
+            ))}
 
           {dueSoon(items ?? [], today).map((d) => (
             <button key={d.id} type="button" className={`pf-due home${daysUntil(d.expires!, today) < 0 ? " over" : ""}`} onClick={() => goProfile(d.section)}>
@@ -1647,6 +1719,32 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
         />
       )}
 
+      {askOpen && store && (
+        <AskPanel
+          store={store}
+          status={askStatus}
+          settings={askSettings}
+          onClose={() => setAskOpen(false)}
+          onSettings={() => setAskSheet(true)}
+          onOpenSource={openSource}
+          onReminder={(r) => setReminders((all) => [...all, r].sort((a, b) => a.date.localeCompare(b.date)))}
+          say={say}
+        />
+      )}
+
+      {askSheet && (
+        <AskSettingsSheet
+          status={askStatus}
+          settings={askSettings}
+          onChange={(v) => {
+            setAskSettings(v);
+            saveAskSettings(v);
+            if (!v.on) setAskOpen(false);
+          }}
+          onClose={() => setAskSheet(false)}
+        />
+      )}
+
       {qr && store && (
         <QrScanner
           key={qrStart ? qrStart.source : "scan"}
@@ -1798,6 +1896,7 @@ function AccountPanel({
   onKeepOriginal,
   smartOn,
   onSmart,
+  onAskSettings,
   onClose,
 }: {
   mode: "demo" | "drive";
@@ -1806,6 +1905,7 @@ function AccountPanel({
   onKeepOriginal: (v: boolean) => void;
   smartOn: boolean;
   onSmart: (v: boolean) => void;
+  onAskSettings: () => void;
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -1852,6 +1952,13 @@ function AccountPanel({
         <input type="checkbox" checked={smartOn} onChange={(e) => onSmart(e.target.checked)} />
         <i aria-hidden />
       </label>
+      <button type="button" className="acct-row" onClick={onAskSettings}>
+        <span>
+          <b>What the AI sees</b>
+          <small>Ask Mappe: what is sent, what never is</small>
+        </span>
+        <ChevronRightIcon />
+      </button>
       <div className="links">
         <a href="/privacy">Privacy</a>
         <a href="/terms">Terms</a>

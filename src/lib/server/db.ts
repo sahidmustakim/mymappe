@@ -104,6 +104,22 @@ const SCHEMA = [
      updated_at timestamptz not null default now(),
      primary key (user_id, key)
    )`,
+  // v1.0: Ask Mappe. Questions asked per day (for the free limits), and reminders you accepted.
+  `create table if not exists ai_usage (
+     user_id uuid not null references users(id) on delete cascade,
+     day date not null,
+     count int not null default 0,
+     primary key (user_id, day)
+   )`,
+  `create table if not exists reminders (
+     id uuid primary key default gen_random_uuid(),
+     user_id uuid not null references users(id) on delete cascade,
+     title text not null,
+     on_date date not null,
+     file_id uuid,
+     created_at timestamptz not null default now()
+   )`,
+  `create index if not exists reminders_user_idx on reminders (user_id, on_date)`,
 ];
 
 let client: NeonQueryFunction<false, false> | null = null;

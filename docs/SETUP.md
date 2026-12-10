@@ -199,6 +199,15 @@ Tables are created automatically the first time Mappe runs. There is no migratio
 | `AUTH_SECRET` | `openssl rand -base64 32` | **yes** |
 | `ENCRYPTION_KEY` | `openssl rand -base64 32` (must be exactly this format) | **yes** |
 | `DATABASE_URL` | Section 4 | **yes** |
+| `GEMINI_API_KEY` | Optional, for Ask Mappe's Reader and Explained. A free key from [Google AI Studio](https://aistudio.google.com/apikey) | **yes** |
+| `GROQ_API_KEY` | Optional, for Ask Mappe's Planner. A free key from [console.groq.com](https://console.groq.com/keys). Without it, the question's own words are searched | **yes** |
+| `GEMINI_MODEL` | Optional. Default `gemini-3.5-flash-lite` | no |
+| `GROQ_MODEL` | Optional. Default `openai/gpt-oss-20b` | no |
+| `ASK_DAILY_LIMIT` | Optional. Questions per account per day, default `250` | no |
+
+**Ask Mappe and privacy.** Without `GEMINI_API_KEY`, Ask Mappe still answers questions about expiry dates from your Profile and lists matching files, but reads nothing.
+- In Groq's console, open **Data Controls** and turn on **Zero Data Retention**.
+- Google applies its paid-service data terms to free use in the EEA, so prompts are not used to train its models. If people other than you use your copy, link a billing account in AI Studio.
 
 Keep a private backup of `ENCRYPTION_KEY`, for example in a password manager. If it is lost, Mappe cannot read the stored Google token and you simply sign in again; your files in Drive are not affected.
 

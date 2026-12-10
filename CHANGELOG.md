@@ -6,6 +6,31 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-10
+
+### Added
+- **Ask Mappe.** A sparkle button in the top bar opens a panel (full screen on a phone) where you ask about your own documents. A small team answers, and each step shows as it happens:
+  - **Planner** (Groq) turns your question into search words in German and English. It sees only the question.
+  - **Finder** (Mappe, no AI) searches the text of your read files and your Profile on your own server.
+  - **Reader** (Gemini) answers from the few passages found, with numbered sources you can open.
+- **Questions about expiry dates are answered from your Profile alone**, with nothing sent to an AI. This works in the demo too.
+- **Reminders that wait for your tap.** When an answer has a deadline, Mappe offers a reminder. It is added only when you tap Add, and it shows on Home from its date with a Done button.
+- **Explained**, a new tab in a file's Details:
+  - the letter in plain English ("In short");
+  - the dates and the amount, each marked whether it was found in the letter's own text;
+  - what to do, and a reminder to add;
+  - "Copy payment details", taken from the letter on your device;
+  - "Ask about this letter".
+- **What the AI sees**, under Account:
+  - what is sent and what never is;
+  - which helpers have a key;
+  - switches for Ask Mappe, Show what was sent and Keep my questions;
+  - today's count against the daily limit.
+
+### Security
+- Before any text goes to an AI, these are replaced with markers: ID and passport numbers, the lines at the bottom of an ID, IBANs, tax and insurance numbers, and other long numbers. Files, photos and scans are never sent.
+- AI keys stay on the server. Each account has a daily limit, `ASK_DAILY_LIMIT` (250 by default).
+
 ## [0.9.1] - 2026-12-10
 
 ### Added

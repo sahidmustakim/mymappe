@@ -5,6 +5,7 @@ import type { Profile, Share, ShareCheck } from "@/lib/shares";
 import type { ProfileItem } from "@/lib/profile";
 import type { FileNote, FoundFile } from "@/lib/smart/notes";
 import type { Orders } from "@/lib/order";
+import type { AskEvent, AskStatus, Explanation, Reminder } from "@/lib/ask/types";
 import type { FolderStore, UploadResult } from "./types";
 
 export class StoreError extends Error {}
@@ -179,6 +180,50 @@ export function createDriveStore(): FolderStore {
     },
     async revealProfileItem(id) {
       return (await api<{ secret: string }>(`/api/profile/items/${id}/reveal`, { method: "POST" })).secret;
+    },
+    async ask(question, history, onEvent) {
+      const res = await fetch("/api/ask", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        credentials: "same-origin",
+        cache: "no-store",
+        body: JSON.stringify({ question, history }),
+      });
+      if (res.status === 401) signedOut();
+      if (!res.ok || !res.body) {
+        const b = (await res.json().catch(() => null)) as { error?: string } | null;
+        throw new StoreError(b?.error ?? "Something went wrong");
+      }
+      // One JSON event per line, as the team works.
+      const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+      let buf = "";
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (value) buf += value;
+        let nl = buf.indexOf("\n");
+        while (nl >= 0) {
+          const line = buf.slice(0, nl).trim();
+          buf = buf.slice(nl + 1);
+          if (line) onEvent(JSON.parse(line) as AskEvent);
+          nl = buf.indexOf("\n");
+        }
+        if (done) break;
+      }
+    },
+    async askStatus() {
+      return api<AskStatus>("/api/ask/status");
+    },
+    async explain(fileId) {
+      return api<Explanation>("/api/ask/explain", { method: "POST", body: JSON.stringify({ fileId }) });
+    },
+    async listReminders() {
+      return (await api<{ reminders: Reminder[] }>("/api/reminders")).reminders;
+    },
+    async addReminder(r) {
+      return (await api<{ reminder: Reminder }>("/api/reminders", { method: "POST", body: JSON.stringify(r) })).reminder;
+    },
+    async deleteReminder(id) {
+      await api(`/api/reminders/${id}`, { method: "DELETE" });
     },
   };
 }
