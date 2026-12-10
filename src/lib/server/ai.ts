@@ -6,6 +6,7 @@ import "server-only";
  */
 import { db } from "./db";
 import { ISO_DATE, type AskTurn } from "@/lib/ask/types";
+import { languageOf } from "@/lib/ask/find";
 
 const GEMINI_MODEL = () => process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 const GROQ_MODEL = () => process.env.GROQ_MODEL || "openai/gpt-oss-20b";
@@ -42,7 +43,7 @@ export async function plan(question: string): Promise<string[] | null> {
           {
             role: "system",
             content:
-              'You plan a search over a person\'s own documents in Germany (letters from offices, contracts, payslips, insurance, IDs). Reply with JSON only: {"terms": [..]}. Give 4 to 10 short search words in German and English that such documents would contain, including German office words (e.g. Ausländerbehörde, Aufenthaltstitel, Finanzamt, Bescheid, Krankenkasse, Mietvertrag, Nebenkosten). No sentences.',
+              'You plan a search over a person\'s own documents in Germany. Reply with JSON only: {"terms": [..]}. Give 4 to 8 short search words, in German and English, that a document answering THIS question would contain: the official German words for its topic and their English meaning. Stay on the question\'s topic only: never add words for other kinds of documents. No sentences.\nExample. Question: "When does my passport expire?" → {"terms": ["Reisepass", "passport", "gültig bis", "Ablaufdatum", "expiry"]}',
           },
           { role: "user", content: question },
         ],
@@ -87,7 +88,9 @@ const GUARD =
 
 /** Reader: an answer from the passages, with [n] marks for the sources it used, and at most one reminder to offer. */
 export async function read(question: string, context: string, history: AskTurn[], today: string) {
-  const system = `You are Mappe's Reader. You answer a person's question about their own documents in Germany, in the language of the question, using only the documents given. ${GUARD}
+  const lang = languageOf(question);
+  const system = `You are Mappe's Reader. You answer a person's question about their own documents in Germany, using only the documents given. ${GUARD}
+Write the whole answer in ${lang}, even when the documents are in another language. Keep official German terms (like Aufenthaltstitel) in German where they help, with their meaning in ${lang}.
 Today is ${today}.
 Rules:
 - Be short and concrete: dates, amounts, deadlines, what to bring or do. Use "- " for lists and **bold** for the key date or amount. No headings.
@@ -97,7 +100,7 @@ Rules:
 - If there is a deadline the person should act on, offer one reminder a few days before it.
 Reply with JSON only: {"answer": string, "used": [numbers], "reminder": {"title": string, "date": "YYYY-MM-DD"} or null}`;
   const past = history.slice(-3).map((t) => `Earlier question: ${t.q}\nEarlier answer: ${t.a}`).join("\n\n");
-  const user = `${past ? past + "\n\n" : ""}<documents>\n${context}\n</documents>\n\nQuestion: ${question}`;
+  const user = `${past ? past + "\n\n" : ""}<documents>\n${context}\n</documents>\n\nQuestion: ${question}\n(Answer in ${lang}.)`;
   const out = json<{ answer?: unknown; used?: unknown; reminder?: { title?: unknown; date?: unknown } | null }>(await gemini(system, user));
   if (!out || typeof out.answer !== "string" || !out.answer.trim()) throw new AiError("The AI gave no answer. Try asking another way.");
   const used = Array.isArray(out.used) ? out.used.filter((n): n is number => Number.isInteger(n)) : [];

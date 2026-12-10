@@ -61,3 +61,18 @@ export function findPassages(docs: Doc[], terms: string[], max = 4): Passage[] {
     .sort((a, b) => b.score - a.score)
     .slice(0, max);
 }
+
+const DE = new Set("ich mein meine meinen meinem mich mir wann was wie wo warum welche welcher welches ist sind habe hat der die das den dem und oder nicht bis zum zur für mit von bitte muss kann gibt noch schon".split(" "));
+const EN = new Set("i my me mine when what how where why which is are do does did have has the and or not until for with from please must can there any".split(" "));
+
+/** The language to answer in: German when the question reads as German, otherwise English. */
+export function languageOf(q: string): "German" | "English" {
+  const words = q.toLowerCase().match(/[\p{L}]+/gu) ?? [];
+  let de = /[äöüß]/i.test(q) ? 2 : 0;
+  let en = 0;
+  for (const w of words) {
+    if (DE.has(w)) de++;
+    if (EN.has(w)) en++;
+  }
+  return de > en ? "German" : "English";
+}
