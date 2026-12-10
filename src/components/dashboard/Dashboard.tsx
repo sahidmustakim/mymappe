@@ -53,6 +53,7 @@ import Menu, { type MenuItem } from "@/components/files/Menu";
 import Sheet from "@/components/files/Sheet";
 import AskPanel, { SparkIcon } from "@/components/ask/AskPanel";
 import AskSettingsSheet from "@/components/ask/AskSettingsSheet";
+import PickerStyleSheet from "@/components/date/PickerStyleSheet";
 import { REMINDER_EVENT } from "@/components/ask/Explained";
 import { DEFAULTS as ASK_DEFAULTS, loadAskSettings, saveAskSettings, type AskSettings } from "@/lib/ask/settings";
 import type { AskSource, AskStatus, Reminder } from "@/lib/ask/types";
@@ -154,6 +155,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
   /* v1.0: Ask Mappe. */
   const [askOpen, setAskOpen] = useState(false);
   const [askSheet, setAskSheet] = useState(false);
+  const [pickerSheet, setPickerSheet] = useState(false);
   const [askSettings, setAskSettings] = useState<AskSettings>(ASK_DEFAULTS);
   const [askStatus, setAskStatus] = useState<AskStatus | null>(null);
   const [reminders, setReminders] = useState<Reminder[]>([]);
@@ -1292,6 +1294,10 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
             setSmartOn(v);
             localStorage.setItem(SMART_KEY, v ? "1" : "0");
           }}
+          onPicker={() => {
+            setAccount(false);
+            setPickerSheet(true);
+          }}
           onAskSettings={() => {
             setAccount(false);
             setAskSheet(true);
@@ -1733,6 +1739,8 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
         />
       )}
 
+      {pickerSheet && <PickerStyleSheet onClose={() => setPickerSheet(false)} />}
+
       {askSheet && (
         <AskSettingsSheet
           status={askStatus}
@@ -1898,6 +1906,7 @@ function AccountPanel({
   smartOn,
   onSmart,
   onAskSettings,
+  onPicker,
   onClose,
 }: {
   mode: "demo" | "drive";
@@ -1907,6 +1916,7 @@ function AccountPanel({
   smartOn: boolean;
   onSmart: (v: boolean) => void;
   onAskSettings: () => void;
+  onPicker: () => void;
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -1957,6 +1967,13 @@ function AccountPanel({
         <span>
           <b>What the AI sees</b>
           <small>Ask Mappe: what is sent, what never is</small>
+        </span>
+        <ChevronRightIcon />
+      </button>
+      <button type="button" className="acct-row" onClick={onPicker}>
+        <span>
+          <b>Date picker</b>
+          <small>Glass, Minimal, Bold, Paper, Neon or Wheel</small>
         </span>
         <ChevronRightIcon />
       </button>

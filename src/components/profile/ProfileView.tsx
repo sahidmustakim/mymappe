@@ -1,5 +1,6 @@
 "use client";
 
+import DateField from "@/components/date/DateField";
 import { applyOrder, type Orders } from "@/lib/order";
 import { useArrange } from "@/lib/arrange";
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
@@ -821,7 +822,11 @@ function ItemSheet({
                   ))}
                 </select>
               ) : (
-                <input className={filled.includes(f.key) ? "pf-filled" : undefined} type={f.type === "date" ? "date" : "text"} value={fields[f.key] ?? ""} maxLength={120} placeholder={f.placeholder} onChange={(e) => set(f.key, e.target.value)} />
+                f.type === "date" ? (
+                  <DateField className={filled.includes(f.key) ? "pf-filled" : undefined} label={f.label} kind="past" value={fields[f.key] ?? ""} onChange={(v) => set(f.key, v)} />
+                ) : (
+                  <input className={filled.includes(f.key) ? "pf-filled" : undefined} type="text" value={fields[f.key] ?? ""} maxLength={120} placeholder={f.placeholder} onChange={(e) => set(f.key, e.target.value)} />
+                )
               )}
             </label>
           ))
@@ -851,7 +856,7 @@ function ItemSheet({
           <>
             <label className="field">
               <span>Expires (optional)</span>
-              <input type="date" value={expires} onChange={(e) => setExpires(e.target.value)} />
+              <DateField className={filled.includes("expires") ? "pf-filled" : undefined} label="Expires" kind="future" value={expires} onChange={setExpires} />
             </label>
             {expires && (
               <label className="switch">
