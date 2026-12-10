@@ -2,7 +2,7 @@
 
 /** Reads QR codes on the device: the browser's own detector where there is one, jsQR otherwise. */
 
-type Detector = { detect(src: CanvasImageSource): Promise<{ rawValue: string }[]> };
+type Detector = { detect(src: CanvasImageSource): Promise<{ rawValue: string; boundingBox?: DOMRectReadOnly }[]> };
 let native: Promise<Detector | null> | null = null;
 
 function nativeDetector(): Promise<Detector | null> {
@@ -94,4 +94,34 @@ export async function readCode(src: HTMLVideoElement | ImageBitmap, thorough = f
   const { default: jsQR } = await import("jsqr");
   const img = ctx.getImageData(0, 0, c.width, c.height);
   return jsQR(img.data, img.width, img.height, { inversionAttempts: thorough ? "attemptBoth" : "dontInvert" })?.data || null;
+}
+
+/** Where a code sits on a picture: x, y, width, height in the picture's pixels. */
+export type Box = [number, number, number, number];
+
+/** The first QR code in a picture and where it is (used for PDF pages, which are white already). */
+export async function findCode(src: ImageBitmap): Promise<{ text: string; box: Box } | null> {
+  const det = await nativeDetector();
+  if (det) {
+    try {
+      const hit = (await det.detect(src))[0];
+      if (hit?.rawValue && hit.boundingBox) {
+        const b = hit.boundingBox;
+        return { text: hit.rawValue, box: [b.x, b.y, b.width, b.height] };
+      }
+    } catch {
+      /* fall back to jsQR */
+    }
+  }
+  const { default: jsQR } = await import("jsqr");
+  const img = pixels(src, src.width, src.height, 1600);
+  const hit = jsQR(img.data, img.width, img.height, { inversionAttempts: "attemptBoth" });
+  if (!hit?.data) return null;
+  const k = src.width / img.width;
+  const l = hit.location;
+  const xs = [l.topLeftCorner.x, l.topRightCorner.x, l.bottomLeftCorner.x, l.bottomRightCorner.x];
+  const ys = [l.topLeftCorner.y, l.topRightCorner.y, l.bottomLeftCorner.y, l.bottomRightCorner.y];
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  return { text: hit.data, box: [x * k, y * k, (Math.max(...xs) - x) * k, (Math.max(...ys) - y) * k] };
 }

@@ -676,6 +676,9 @@ function ItemSheet({
   const [file, setFile] = useState(item?.file ?? null);
   const [busy, setBusy] = useState<"" | "save" | "upload" | "delete">("");
   const [sure, setSure] = useState(false);
+  /** v0.9.1: an attached scan is read on this device and fills the form, after its check digits are tested. */
+  const [scan, setScan] = useState<ScanNote | null>(null);
+  const [filled, setFilled] = useState<string[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
   const uid = useId();
   const set = (k: string, v: string) => setFields((f) => ({ ...f, [k]: v }));
@@ -707,7 +710,64 @@ function ItemSheet({
     }
   };
 
+  /** Reads the scan and fills empty fields with what it finds for this section. */
+  const readScan = async (f: File) => {
+    const readable = f.type === "application/pdf" || /^image\/(jpeg|png|webp|bmp|gif)$/.test(f.type);
+    if (!readable) return;
+    setScan({ state: "reading" });
+    try {
+      const [{ extract }, lines] = await Promise.all([
+        import("@/lib/smart/extract"),
+        f.type === "application/pdf"
+          ? import("@/lib/smart/pdfscan").then((m) => m.scanPdf(f)).then((r) => r.lines)
+          : import("@/lib/smart/ocr").then((m) => m.readText(f)),
+      ]);
+      const found = extract(lines).findings.filter((x) => x.section === section.key);
+      const best = found.find((x) => x.checked) ?? found[0];
+      if (!best) return setScan({ state: "none" });
+      const keys = new Set(section.fields.map((x) => x.key));
+      const done: string[] = [];
+      const unsure: string[] = [];
+      const next: Record<string, string> = {};
+      for (const d of best.fields) {
+        if (d.choices || !d.value) {
+          unsure.push(d.label);
+          continue;
+        }
+        if (d.key === "secret" && section.secret) {
+          if (!secret.trim()) {
+            setSecret(d.value);
+            done.push("secret");
+          }
+        } else if (d.key === "expires" && section.expires) {
+          if (!expires) {
+            setExpires(d.value);
+            done.push("expires");
+          }
+        } else if (keys.has(d.key) && !fields[d.key]?.trim()) {
+          next[d.key] = d.value;
+          done.push(d.key);
+        }
+        if (d.unsure) unsure.push(d.label);
+      }
+      setFields((x) => ({ ...x, ...next }));
+      setFilled(done);
+      const exp = best.fields.find((d) => d.key === "expires")?.value;
+      setScan({
+        state: "done",
+        title: best.title,
+        checked: best.checked,
+        count: done.length,
+        unsure,
+        expired: exp && exp < new Date().toISOString().slice(0, 10) ? exp : undefined,
+      });
+    } catch {
+      setScan({ state: "error" });
+    }
+  };
+
   const attach = async (f: File) => {
+    void readScan(f);
     setBusy("upload");
     try {
       const folder = await store.ensureFolder(null, section.folder, section.color);
@@ -761,7 +821,7 @@ function ItemSheet({
                   ))}
                 </select>
               ) : (
-                <input type={f.type === "date" ? "date" : "text"} value={fields[f.key] ?? ""} maxLength={120} placeholder={f.placeholder} onChange={(e) => set(f.key, e.target.value)} />
+                <input className={filled.includes(f.key) ? "pf-filled" : undefined} type={f.type === "date" ? "date" : "text"} value={fields[f.key] ?? ""} maxLength={120} placeholder={f.placeholder} onChange={(e) => set(f.key, e.target.value)} />
               )}
             </label>
           ))
@@ -825,6 +885,7 @@ function ItemSheet({
                 <ClipIcon /> {busy === "upload" ? "Uploading…" : "Attach a scan or photo"}
               </button>
             )}
+            {scan ? <ScanResultNote scan={scan} /> : !file && <small className="pf-hint">Mappe reads it on this device, checks the numbers and fills the form for you.</small>}
             <input
               ref={fileInput}
               type="file"
@@ -1062,3 +1123,31 @@ const ICONS: Record<SectionKey, ReactNode> = {
     </I>
   ),
 };
+
+type ScanNote =
+  | { state: "reading" | "none" | "error" }
+  | { state: "done"; title: string; checked: boolean; count: number; unsure: string[]; expired?: string };
+
+/** What reading the attached scan gave: filled fields, whether the check digits matched, and what to look at. */
+function ScanResultNote({ scan }: { scan: ScanNote }) {
+  if (scan.state === "reading")
+    return (
+      <p className="pf-scan-note reading" role="status">
+        <i aria-hidden />
+        Reading the scan on this device…
+      </p>
+    );
+  if (scan.state === "error") return <p className="pf-scan-note warn" role="status">This scan could not be read. Fill the form by hand.</p>;
+  if (scan.state !== "done") return <p className="pf-scan-note" role="status">Nothing for this section was found in the scan. It is still attached.</p>;
+  return (
+    <div className={`pf-scan-note ${scan.checked ? "ok" : "warn"}`} role="status">
+      <b>{scan.checked ? `${scan.title}: check digits match` : `${scan.title}: the check digits do not match`}</b>
+      <span>
+        {scan.count ? `Filled ${scan.count} ${scan.count === 1 ? "field" : "fields"} above. ` : "Your fields were already filled, so nothing was changed. "}
+        {scan.checked ? "Look them over, then save." : "The scan may be blurred: check every number against the document."}
+      </span>
+      {scan.unsure.length > 0 && <span>Not sure about: {scan.unsure.join(", ")}.</span>}
+      {scan.expired && <span className="pf-scan-exp">This document expired on {scan.expired.split("-").reverse().join(".")}.</span>}
+    </div>
+  );
+}

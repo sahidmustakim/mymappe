@@ -101,17 +101,61 @@ test.describe("Smart scan in the app", () => {
     await expect(cardEl.locator(".pf-digits")).toHaveText("A00•••••0");
   });
 
-  test("a PDF with text is read directly: the passport lines inside are found and checked", async ({ page }) => {
+  test("a PDF opens in the reading screen: ID lines and a QR code are outlined, scanned pages are read, text can be searched", async ({ page }) => {
     await openFolder(page, "Residence");
     await page.getByRole("button", { name: "Add files" }).click();
     const chooser = page.waitForEvent("filechooser");
     await page.getByRole("button", { name: /^Files/ }).click();
-    await (await chooser).setFiles({ name: "Passport copy.pdf", mimeType: "application/pdf", buffer: readFileSync(join(__dirname, "fixtures/passport-text.pdf")) });
-    const sheet = page.getByRole("dialog", { name: "Check what Smart scan found" });
-    await expect(sheet).toBeVisible({ timeout: 60_000 });
-    const found = sheet.getByRole("region", { name: "Passport" });
-    await expect(found).toContainText("Check digits match");
-    await expect(found).toContainText("L898902C3");
+    await (await chooser).setFiles({ name: "Residence application.pdf", mimeType: "application/pdf", buffer: readFileSync(join(__dirname, "fixtures/pdf-reader.pdf")) });
+
+    const reader = page.getByRole("dialog", { name: "Reading Residence application.pdf" });
+    const side = reader.getByRole("complementary", { name: "Found in this PDF" });
+    await expect(side.getByRole("button", { name: "Review and add to Profile" })).toBeVisible({ timeout: 90_000 });
+    await expect(reader.getByRole("navigation", { name: "Pages" }).getByRole("button")).toHaveCount(3);
+    await expect(side.getByRole("region", { name: "Passport" })).toContainText("Check digits match");
+    await expect(reader.locator(".pr-mark.mrz")).toContainText("check digits match");
+    await page.screenshot({ path: "test-results/pdf-reader-page1.png" });
+
+    // The QR code on page 2: outlined, and the scanner's result shows what it holds.
+    const code = side.getByRole("region", { name: "QR code" });
+    await expect(code).toContainText("example.com");
+    await code.getByRole("button", { name: /QR CODE · PAGE 2/ }).click();
+    await expect(reader.locator(".pr-mark.qr")).toBeVisible();
+    await code.getByRole("button", { name: "Show what it holds" }).click();
+    const sheet = page.getByRole("region", { name: "What the code holds" });
+    await expect(sheet).toContainText("example.com");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "Scan a QR code" })).toHaveCount(0);
+
+    // Find in the text, including the scanned page 3 that was read like a photo.
+    await side.getByRole("searchbox", { name: "Find in this PDF" }).fill("Eriksson");
+    await expect(side.locator(".pr-hits li").first()).toContainText("Eriksson");
+    await side.getByRole("searchbox", { name: "Find in this PDF" }).fill("bangladesh");
+    await expect(side.locator(".pr-hits")).toContainText("P3");
+
+    // Review opens Smart scan with what was read, without reading again.
+    await side.getByRole("button", { name: "Review and add to Profile" }).click();
+    await expect(page.getByRole("dialog", { name: "Check what Smart scan found" })).toContainText("L898902C3", { timeout: 20_000 });
+  });
+
+  test("a scan attached in the Profile form is read: the form fills itself and the check digits are tested", async ({ page }) => {
+    await page.locator('.nav a[href="/app?view=profile"]').click();
+    await page.locator(".pf-tile", { hasText: "IDs" }).click();
+    await page.getByRole("button", { name: "Add an ID" }).first().click();
+    const sheet = page.getByRole("dialog", { name: "Add an ID" });
+    const chooser = page.waitForEvent("filechooser");
+    await sheet.getByRole("button", { name: "Attach a scan or photo" }).click();
+    await (await chooser).setFiles(passport);
+    const note = sheet.getByRole("status").filter({ hasText: "check digits" });
+    await expect(note).toContainText("Passport: check digits match", { timeout: 90_000 });
+    await expect(note).toContainText(/Filled \d+ fields above/);
+    await expect(sheet.getByLabel("Number", { exact: true })).toHaveValue("A00000000");
+    await expect(sheet.getByLabel("Expires (optional)")).toHaveValue("2031-03-03");
+    await sheet.screenshot({ path: "test-results/profile-scan.png" });
+    await sheet.getByRole("button", { name: "Save" }).click();
+    await expect(toast(page)).toContainText("ID added");
+    await expect(page.locator(".pf-idc", { hasText: "Passport" }).locator(".pf-digits")).toHaveText("A00•••••0");
   });
 
   test("Forget the text keeps the file, and Smart scan can be turned off", async ({ page }) => {

@@ -132,18 +132,23 @@ export function warmUp() {
 export const isImage = (f: Blob) => /^image\/(jpeg|png|webp|bmp|gif)$/.test(f.type);
 
 /** Scales big photos down: the models work at about 1000 px, and smaller is much faster. */
-async function prepare(blob: Blob): Promise<ImageBitmap> {
+async function prepareScaled(blob: Blob): Promise<{ img: ImageBitmap; k: number }> {
   const bmp = await createImageBitmap(blob);
   const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
-  if (k === 1) return bmp;
+  if (k === 1) return { img: bmp, k };
   const small = await createImageBitmap(bmp, { resizeWidth: Math.round(bmp.width * k), resizeHeight: Math.round(bmp.height * k), resizeQuality: "high" });
   bmp.close();
-  return small;
+  return { img: small, k };
 }
 
 /** Text lines in reading order, with how sure the model is of each (0 to 1). */
 export async function readText(blob: Blob): Promise<Line[]> {
-  const [, img] = await Promise.all([load(), prepare(blob)]);
+  return (await readTextBoxes(blob)).map(({ text, score }) => ({ text, score }));
+}
+
+/** The same lines with where each sits on the picture (x, y, width, height in its pixels). */
+export async function readTextBoxes(blob: Blob): Promise<(Line & { box: [number, number, number, number] })[]> {
+  const [, { img, k }] = await Promise.all([load(), prepareScaled(blob)]);
   const results = (await request("predict", { sources: [{ kind: "imageBitmap", imageBitmap: img }], params: {} }, [img])) as { items: Item[] }[];
   const items = results?.[0]?.items ?? [];
   const top = (p: number[][]) => Math.min(...p.map((q) => q[1]));
@@ -151,5 +156,13 @@ export async function readText(blob: Blob): Promise<Line[]> {
   const h = (p: number[][]) => Math.max(...p.map((q) => q[1])) - top(p);
   // Same line when their tops are closer than half a line height; then left to right.
   items.sort((a, b) => (Math.abs(top(a.poly) - top(b.poly)) < Math.min(h(a.poly), h(b.poly)) / 2 ? left(a.poly) - left(b.poly) : top(a.poly) - top(b.poly)));
-  return items.filter((i) => i.text.trim()).map((i) => ({ text: i.text.trim(), score: i.score }));
+  return items
+    .filter((i) => i.text.trim())
+    .map((i) => {
+      const xs = i.poly.map((q) => q[0] / k);
+      const ys = i.poly.map((q) => q[1] / k);
+      const x = Math.min(...xs);
+      const y = Math.min(...ys);
+      return { text: i.text.trim(), score: i.score, box: [x, y, Math.max(...xs) - x, Math.max(...ys) - y] as [number, number, number, number] };
+    });
 }

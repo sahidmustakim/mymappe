@@ -6,7 +6,7 @@ import type { FileItem } from "@/lib/folders";
 import type { ProfileItem, ProfileItemInput } from "@/lib/profile";
 import { REMIND_DAYS } from "@/lib/profile";
 import type { FolderStore } from "@/lib/storage/types";
-import { extract, type Draft, type Finding, type ScanResult } from "@/lib/smart/extract";
+import { extract, type Draft, type Finding, type Line, type ScanResult } from "@/lib/smart/extract";
 import { readText } from "@/lib/smart/ocr";
 import { CheckIcon, ShieldIcon, WarnIcon } from "@/components/icons";
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -17,6 +17,8 @@ type Props = {
   images: File[];
   /** Or a PDF: its text pages are read directly and its scanned pages like photos. */
   pdf?: File;
+  /** Lines already read (by the PDF reading screen), with a picture of the first page. */
+  preread?: { lines: Line[]; preview: Blob; name: string };
   /** The saved file the text belongs to (the PDF for a scan). Null if the upload failed. */
   saved: Promise<FileItem | null>;
   onClose: () => void;
@@ -38,7 +40,7 @@ const fieldKey = (fi: number, key: string) => `${fi}:${key}`;
  * can confirm with a check digit, and keeps the rest of the text with the file for search and Details.
  * Nothing goes into the Profile until the person taps Add.
  */
-export default function SmartScan({ store, images, pdf, saved, onClose, onAdded, onTurnOff }: Props) {
+export default function SmartScan({ store, images, pdf, preread, saved, onClose, onAdded, onTurnOff }: Props) {
   const [phase, setPhase] = useState<Phase>("reading");
   const [step, setStep] = useState(0);
   const [result, setResult] = useState<ScanResult | null>(null);
@@ -67,7 +69,11 @@ export default function SmartScan({ store, images, pdf, saved, onClose, onAdded,
         const t = window.setTimeout(() => live && setStep((s) => Math.max(s, 1)), 900);
         const lines = [];
         let pages: Blob[] = images;
-        if (pdf) {
+        if (preread) {
+          setPdfPreview(URL.createObjectURL(preread.preview));
+          lines.push(...preread.lines);
+          setStep(1);
+        } else if (pdf) {
           const r = await readPdf(pdf, {
             onPage: (n, total) => live && setPageNote(total > 1 ? `Page ${n} of ${total}` : null),
           });
@@ -106,7 +112,7 @@ export default function SmartScan({ store, images, pdf, saved, onClose, onAdded,
     return () => {
       live = false;
     };
-  }, [images, pdf, saved, store]);
+  }, [images, pdf, preread, saved, store]);
 
   useEffect(() => {
     if (phase !== "nothing") return;
@@ -169,7 +175,7 @@ export default function SmartScan({ store, images, pdf, saved, onClose, onAdded,
             </div>
             <div className="ss-status">
               <b>Reading your document</b>
-              <span className="mono">{pdf ? (pageNote ?? pdf.name) : images.length > 1 ? `${images.length} pages` : images[0].name}</span>
+              <span className="mono">{preread ? preread.name : pdf ? (pageNote ?? pdf.name) : images.length > 1 ? `${images.length} pages` : images[0].name}</span>
             </div>
             <div className="ss-bar" aria-hidden>
               <i style={{ width: `${Math.round((step / 3) * 100)}%` }} />
