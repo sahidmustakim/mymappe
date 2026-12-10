@@ -28,6 +28,9 @@ test.describe("finding details in text", () => {
     const bank = extract(lines("IBAN: DE89 37O4 0044 0532 0130 00\nBIC: COBADEFFXXX"));
     expect(bank.findings[0].fields.find((f) => f.key === "secret")?.value).toBe("DE89370400440532013000");
     expect(extract(lines("IBAN DE89 3704 0044 0532 0130 01")).findings).toHaveLength(0);
+    expect(bank.findings[0].fields.find((f) => f.key === "bank")?.value).toBe("Commerzbank");
+    const letter = extract(lines("Deutsche Bank Aktiengesellschaft\nIBAN DE89 3704 0044 0532 0130 00\nBIC DEUTDEDBESS"));
+    expect(letter.findings[0].fields.find((f) => f.key === "bank")?.value).toBe("Deutsche Bank");
 
     expect(taxIdOk("12345678911")).toBe(true);
     expect(taxIdOk("12345678912")).toBe(false);

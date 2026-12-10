@@ -1,11 +1,16 @@
 /**
  * Hides numbers that identify a person or an account before any text leaves Mappe for an AI:
  * ID and passport numbers, the lines at the bottom of an ID, IBANs, tax and insurance numbers,
- * card and account numbers. Dates, amounts and words stay, so answers still make sense.
+ * card and account numbers, and online-banking logins. Dates, amounts and words stay, so answers still make sense.
  */
+// Labels a bank puts before a login or customer ID. The value after them is hidden, whatever it looks like.
+const LOGIN = /\b((?:Deutsche Bank|Online[- ]?Banking|Postbank|Sparkasse|Commerzbank|Comdirect|Banking)[- ]?(?:ID|Login)|Login[- ]?(?:ID|Name)?|Legitimations[- ]?(?:ID|Nummer)|Anmelde[- ]?name|Benutzer[- ]?(?:name|kennung)|Zugangs[- ]?(?:nummer|kennung)|Teilnehmer[- ]?nummer|Kunden[- ]?(?:nummer|ID)|Customer[- ]?(?:number|ID)|User[- ]?(?:name|ID))(\s*[:.]?\s*)([^\s,;]{4,})/gi;
+
 export function mask(text: string): string {
   return (
     text
+      // Online-banking logins and customer IDs, even when they are only letters.
+      .replace(LOGIN, (_, label: string, gap: string) => `${label}${gap}[login hidden]`)
       // The machine-readable lines of a passport or ID card.
       .split("\n")
       .map((l) => ((l.match(/[<«]/g)?.length ?? 0) >= 3 && l.replace(/\s/g, "").length >= 25 ? "[ID lines hidden]" : l))
