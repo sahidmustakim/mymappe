@@ -6,6 +6,11 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-10
+
+### Fixed
+- **German questions about your Profile.** "Was läuft dieses Jahr ab?" is answered in German, still from your Profile alone with nothing sent to an AI. A question that also asks what to do ("was muss ich tun", "verlängern", "mitbringen") goes to the Reader, as the English ones do.
+
 ## [1.0.1] - 2026-12-10
 
 ### Fixed
