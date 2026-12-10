@@ -31,12 +31,21 @@ export const SnowIcon = () => (
 
 /**
  * Only photo addresses Mappe makes itself: its own paths (/api/files/…, /s/…) or the demo's in-browser blob: links.
- * Anything else is dropped, so no outside or script address can ever reach an <img>.
+ * The address is rebuilt from its parts, each one escaped, so no outside or script address can ever reach an <img>.
  */
-const OWN_IMAGE = /^(\/(api\/files|s)\/[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*(\?download=1)?|blob:https?:\/\/[^\s"'<>]+)$/;
+const OWN_PATH = /^\/(api\/files|s)((?:\/[A-Za-z0-9_-]+)+)(\?download=1)?$/;
+const OWN_BLOB = /^blob:(https?:\/\/[^/\s]+)\/([A-Za-z0-9-]+)$/;
 export function safeImageSrc(src: string | null | undefined): string | null {
-  if (typeof src !== "string" || !OWN_IMAGE.test(src)) return null;
-  return src;
+  if (typeof src !== "string") return null;
+  const p = OWN_PATH.exec(src);
+  if (p) {
+    const parts = p[2].split("/").filter(Boolean).map((x) => encodeURIComponent(x));
+    return `/${p[1] === "s" ? "s" : "api/files"}/${parts.join("/")}${p[3] ? "?download=1" : ""}`;
+  }
+  const b = OWN_BLOB.exec(src);
+  // A blob: link only works on the page that made it, so it must be this page's own origin.
+  if (b && typeof window !== "undefined" && b[1] === window.location.origin) return `blob:${window.location.origin}/${encodeURIComponent(b[2])}`;
+  return null;
 }
 
 /** A cropped photo: same maths as the PNG, so what you set is what you download. */
