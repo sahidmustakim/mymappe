@@ -30,7 +30,17 @@ Mappe holds personal documents, so security is part of the design, not an add-on
 - The WhatsApp and Email buttons on a profile card point to `/s/:slug/contact/:via`, which checks the card (live, not frozen, PIN given, switch on) and only then redirects. The number and address are never in the page.
 - Visitors see only the public name the owner typed on the card, never the owner's email or Drive details. Downloads are off unless the owner turns them on. Shared pages send `noindex`.
 - Viewers of a share link never receive a Drive link or file id; the server streams the file.
-- AI agents are read-only. Any action that changes or shares data needs the owner's confirmation.
+- Ask Mappe (`POST /api/ask`, `POST /api/ask/explain`) needs the session and a same-site Origin. Only the question goes to the Planner (Groq). Only the passages that answer it go to the Reader (Gemini), never whole files, photos or scans, together with Profile labels and dates.
+- Before text leaves the server, `mask()` (`src/lib/ask/mask.ts`) replaces these with markers: ID and passport numbers, the machine-readable lines, IBANs, Steuernummer, tax IDs, health insurance numbers and other long numbers.
+- The Reader's prompt marks document text as data and tells it never to follow instructions found inside. Answers are shown as plain text with no HTML.
+- Explained checks each date and amount against the file's own text, and marks any it cannot find.
+- Questions about expiry dates are answered from the Profile with no AI at all.
+- AI keys (`GEMINI_API_KEY`, `GROQ_API_KEY`) live only in server settings. `GET /api/ask/status` says whether a key is set, never the key.
+- Each account has a daily limit (`ai_usage`, `ASK_DAILY_LIMIT`).
+- AI helpers are read-only. A reminder they suggest is added only when the owner taps Add, and the owner can switch Ask Mappe off.
+- Data terms:
+  - Gemini: Google applies its paid-service data terms to users in the EEA, Switzerland and the UK even on the free tier, so prompts are not used to improve its products. Those terms also expect services offered to people in the EEA to use a paid account, so for anything beyond your own private copy, link a billing account.
+  - Groq: keeps no request data by default. Zero Data Retention can be switched on in its console.
 - Security headers are set for every route: CSP, HSTS, no framing, strict referrer and permissions policies.
 - The page CSP allows `'wasm-unsafe-eval'` (WebAssembly for the reader) and `worker-src 'self' blob:`, never `'unsafe-eval'`. Only the reader's worker file, `/ocr/worker.js`, is served with its own policy that adds `'unsafe-eval'`, because its OpenCV and ONNX Runtime code builds functions at runtime. A worker has no DOM or page of its own.
 - File content (`/api/files/:id/content`) is the one exception to "no framing": Mappe's own viewer may frame it (`frame-ancestors 'self'`), no other site can. Its CSP is `default-src 'none'`, it is only served inline for PDFs, common images, video and audio (text as `text/plain`), everything else is an attachment, and it always needs a valid session.
@@ -39,7 +49,7 @@ Mappe holds personal documents, so security is part of the design, not an add-on
 ## Planned hardening
 
 - Nonce-based Content Security Policy for scripts.
-- Rate limits on sign-in and AI endpoints, and per-visitor limits on share-link PINs (today the lock is per link).
+- Rate limits on sign-in, and per-visitor limits on share-link PINs (today the lock is per link).
 
 ## Reporting a vulnerability
 

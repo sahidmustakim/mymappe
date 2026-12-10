@@ -71,3 +71,20 @@ export async function searchFiles(userId: string, q: string, limit = 30): Promis
   }
   return out;
 }
+
+/** Every read file of this user (not in the Trash) with its text, for Ask Mappe's Finder. Opened here, for this user only. */
+export async function loadDocs(userId: string): Promise<{ id: string; name: string; folder: string; folderId: string; text: string }[]> {
+  const sql = await db();
+  const rows = (await sql`
+    select f.id, f.name, d.name as folder, f.folder_id, n.data
+    from files f join folders d on d.id = f.folder_id left join file_notes n on n.file_id = f.id
+    where f.user_id = ${userId} and f.deleted_at is null and d.deleted_at is null
+    order by f.created_at desc limit 2000`) as { id: string; name: string; folder: string; folder_id: string; data: string | null }[];
+  const out = [];
+  for (const r of rows) {
+    const note = r.data ? await open(r.data) : null;
+    const text = note ? [note.title ?? "", note.text, ...note.rest.map((x) => `${x.label}: ${x.value}`)].filter(Boolean).join("\n") : "";
+    out.push({ id: r.id, name: r.name, folder: r.folder, folderId: r.folder_id, text });
+  }
+  return out;
+}

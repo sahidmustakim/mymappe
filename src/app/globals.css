@@ -1339,3 +1339,116 @@ button.logo { border: 0; background: none; padding: 0; color: inherit; cursor: p
 .pf-scan-note.reading { display: flex; align-items: center; gap: 10px; }
 .pf-scan-note.reading i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--sel); animation: spin 0.8s linear infinite; flex: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* v1.0 Ask Mappe */
+.ask-btn { color: var(--sel); }
+.ask { position: fixed; z-index: 55; top: 12px; right: 12px; bottom: 12px; width: min(560px, calc(100% - 24px)); border-radius: 30px; display: flex; flex-direction: column; overflow: hidden; animation: askin 0.34s var(--ease); --glass: light-dark(rgba(250, 250, 248, 0.86), rgba(26, 26, 30, 0.86)); }
+@keyframes askin { from { opacity: 0; transform: translateX(24px); } }
+.ask-top { display: flex; align-items: center; gap: 12px; padding: 18px 18px 14px; border-bottom: 1px solid var(--line); }
+.ask-logo { width: 40px; height: 40px; border-radius: 13px; display: grid; place-items: center; flex: none; color: #fff; background: linear-gradient(140deg, #3d7bfa, #8a5cf6); }
+.ask-title { flex: 1; display: grid; gap: 1px; }
+.ask-title b { font-family: var(--font-display); font-size: 18px; letter-spacing: -0.02em; }
+.ask-title span { color: var(--muted); font-size: 13px; }
+.ask .ib { width: 38px; height: 38px; border-radius: 12px; border: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); cursor: pointer; flex: none; }
+.ask-list { flex: 1; overflow: auto; padding: 18px; display: grid; align-content: start; gap: 22px; overscroll-behavior: contain; }
+.ask-empty { display: grid; gap: 8px; padding: 18px; border-radius: 22px; background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.ask-empty b { font-family: var(--font-display); font-size: 17px; }
+.ask-empty p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.ask-empty .ask-warn { color: light-dark(#7a4b00, #ffd58a); }
+.ask-turn { display: grid; gap: 10px; }
+.ask-q { justify-self: end; max-width: 85%; margin: 0; padding: 10px 14px; border-radius: 18px 18px 6px 18px; background: var(--btn); color: var(--btnink); font-size: 15px; }
+.ask-steps { list-style: none; margin: 0; padding: 10px 12px; display: grid; gap: 6px; border-radius: 16px; background: color-mix(in srgb, var(--ink) 4%, transparent); font-size: 13px; }
+.ask-steps li { display: flex; align-items: center; gap: 8px; }
+.ask-steps i { width: 8px; height: 8px; border-radius: 50%; flex: none; background: #34c759; }
+.ask-steps li[data-state="run"] i { background: var(--sel); animation: askpulse 1s ease-in-out infinite; }
+.ask-steps li[data-state="skip"] i { background: color-mix(in srgb, var(--ink) 25%, transparent); }
+@keyframes askpulse { 50% { opacity: 0.3; } }
+.ask-steps b { font-weight: 600; }
+.ask-steps .mono { font-size: 10px; letter-spacing: 0.08em; color: var(--muted); }
+.ask-steptext { color: var(--muted); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ask-wait { margin: 0; color: var(--muted); font-size: 14px; }
+.ask-err { margin: 0; padding: 12px 14px; border-radius: 16px; background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); font-size: 14px; }
+.ask-a { display: grid; gap: 12px; }
+.ask-rich { font-size: 15px; line-height: 1.55; }
+.ask-rich p { margin: 0 0 8px; }
+.ask-rich ul { margin: 0 0 8px; padding-left: 20px; display: grid; gap: 4px; }
+.ask-rich b { font-weight: 650; }
+.ask-cite { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; margin: 0 1px; border: 0; border-radius: 6px; vertical-align: 1px; font: 600 11px var(--font-mono); background: color-mix(in srgb, var(--sel) 16%, transparent); color: var(--sel); cursor: pointer; }
+.ask-src { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.ask-src button { width: 100%; text-align: left; display: grid; gap: 2px; padding: 10px 12px; border: 0; border-radius: 14px; background: var(--hi); box-shadow: inset 0 0 0 1px var(--line); color: inherit; cursor: pointer; }
+.ask-src .mono { font-size: 10px; letter-spacing: 0.08em; color: var(--sel); }
+.ask-src b { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ask-src small { color: var(--muted); font-size: 12px; }
+.ask-act { display: grid; gap: 6px; padding: 14px; border-radius: 18px; background: light-dark(#fff4e0, #2c2210); color: light-dark(#5c3a00, #ffd58a); }
+.ask-act b { font-weight: 600; font-size: 15px; }
+.ask-act span { font-size: 13px; opacity: 0.85; }
+.ask-act div { display: flex; gap: 8px; margin-top: 4px; }
+.ask-act .pill:not(.dark) { background: color-mix(in srgb, currentColor 12%, transparent); color: inherit; }
+.ask-done { margin: 0; color: #34a853; font-size: 14px; }
+.ask-sent { margin: 0; font-size: 12px; color: var(--muted); }
+.ask-sent summary, .ask-sent.local { display: flex; align-items: flex-start; gap: 6px; cursor: pointer; list-style: none; line-height: 1.45; }
+.ask-sent.local { cursor: default; }
+.ask-sent svg { width: 14px; height: 14px; flex: none; margin-top: 1px; }
+.ask-sent pre { margin: 8px 0 0; padding: 10px; max-height: 220px; overflow: auto; border-radius: 12px; background: color-mix(in srgb, var(--ink) 5%, transparent); white-space: pre-wrap; font: 11px/1.5 var(--font-mono); }
+.ask-foot { padding: 12px 18px 16px; border-top: 1px solid var(--line); display: grid; gap: 10px; }
+.ask-ideas { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.ask-ideas button { flex: none; border: 0; border-radius: 99px; padding: 7px 12px; font-size: 13px; background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); cursor: pointer; }
+.ask-in { display: flex; gap: 8px; padding: 6px 6px 6px 16px; border-radius: 18px; background: var(--hi); box-shadow: inset 0 0 0 1px var(--line); }
+.ask-in input { flex: 1; border: 0; background: none; color: inherit; font-size: 16px; outline: none; }
+.ask-in button { width: 40px; height: 40px; border-radius: 13px; border: 0; display: grid; place-items: center; background: var(--btn); color: var(--btnink); cursor: pointer; }
+.ask-in button:disabled { opacity: 0.35; cursor: default; }
+.ask-meta { margin: 0; display: flex; justify-content: space-between; font-size: 10px; letter-spacing: 0.08em; color: var(--muted); }
+.ask-meta button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-decoration: underline; }
+@media (max-width: 700px) {
+  .ask { inset: 0; width: 100%; border-radius: 0; }
+}
+.pf-due.rem { background: color-mix(in srgb, var(--sel) 10%, var(--panel)); color: var(--ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sel) 22%, transparent); }
+.pf-due.rem .pf-dueic { color: var(--sel); }
+.pf-due.rem .pill { background: var(--btn); color: var(--btnink); }
+.acct-row { display: flex; align-items: center; gap: 12px; border: 0; background: none; color: inherit; text-align: left; padding: 0; cursor: pointer; }
+.acct-row > span { flex: 1; display: grid; }
+.acct-row b { font-weight: 600; font-size: 14px; }
+.acct-row small { color: var(--muted); font-size: 13px; }
+
+/* What the AI sees */
+.ai-sheet { width: min(620px, 100%); max-height: min(780px, calc(100vh - 32px)); }
+.ai-kick { font-size: 11px; letter-spacing: 0.1em; color: var(--muted); }
+.ai-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 560px) { .ai-two { grid-template-columns: 1fr; } }
+.ai-card { padding: 14px; border-radius: 18px; background: color-mix(in srgb, var(--ink) 4%, transparent); display: grid; gap: 8px; align-content: start; }
+.ai-card ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.ai-yes { color: #2a9d4b; font-size: 14px; }
+.ai-no { color: var(--danger); font-size: 14px; }
+.ai-who { display: grid; gap: 2px; border-radius: 18px; overflow: hidden; }
+.ai-who > div { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.ai-who > div > span:nth-child(2) { flex: 1; display: grid; gap: 2px; }
+.ai-who b { font-size: 14px; font-weight: 600; }
+.ai-who small { font-size: 12px; color: var(--muted); line-height: 1.4; }
+.ai-ic { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; flex: none; font-weight: 700; color: #fff; }
+.ai-ic.g { background: linear-gradient(140deg, #4285f4, #9b72cb); }
+.ai-ic.q { background: #f55036; }
+.ai-ic.m { background: var(--btn); color: var(--btnink); }
+.ai-tag { font-size: 10px; letter-spacing: 0.08em; padding: 4px 8px; border-radius: 8px; flex: none; background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--muted); }
+.ai-tag.on { background: color-mix(in srgb, #34c759 16%, transparent); color: #2a9d4b; }
+.ai-foot { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+/* Explained */
+.fdet-body.ex { display: grid; gap: 14px; align-content: start; }
+.ex-sum { display: grid; gap: 6px; padding: 14px; border-radius: 18px; background: color-mix(in srgb, var(--sel) 8%, transparent); }
+.ex-sum .mono, .ex-steps .mono { font-size: 10px; letter-spacing: 0.1em; color: var(--sel); }
+.ex-sum p { margin: 0; font-size: 15px; line-height: 1.55; }
+.ex-dates { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.ex-dates > div { display: grid; gap: 2px; padding: 12px; border-radius: 16px; background: var(--hi); box-shadow: inset 0 0 0 1px var(--line); }
+.ex-dates small { color: var(--muted); font-size: 12px; }
+.ex-dates b { font-family: var(--font-display); font-size: 17px; }
+.ex-dates span { font-size: 12px; color: #2a9d4b; }
+.ex-dates .unsure span { color: light-dark(#a35d00, #ffc66d); }
+.ex-steps { display: grid; gap: 6px; }
+.ex-steps ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; line-height: 1.5; }
+.ex-note { margin: 0; display: flex; gap: 6px; font-size: 12px; color: var(--muted); line-height: 1.45; }
+.ex-note svg { width: 14px; height: 14px; flex: none; margin-top: 1px; }
+.ex-ans { display: grid; gap: 8px; }
+.ask-act .pill svg { width: 15px; height: 15px; }
+.ask-rich ul, .ai-card ul { list-style: disc; }
+.ex-steps ol { list-style: decimal; }
+.ai-sheet h2 { font-size: 26px; margin-top: -6px; }
