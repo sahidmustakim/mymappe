@@ -69,6 +69,13 @@ test.describe("Ask Mappe, without a browser", () => {
     // A reminder is offered for the one without one, 30 days before.
     expect(a.action).toMatchObject({ kind: "reminder", date: "2027-01-15" });
     expect(profileAnswer("What expires?", [], today)!.text).toContain("No expiry dates");
+    // German: "what must I do" goes to the Reader; a plain expiry question is answered here, in German.
+    expect(isProfileQuestion("Wann läuft mein Reisepass ab und was muss ich tun?")).toBe(false);
+    expect(isProfileQuestion("Muss ich meinen Aufenthaltstitel verlängern, wenn er abläuft?")).toBe(false);
+    const de = profileAnswer("Was läuft dieses Jahr ab?", [item("a", "Residence permit", "2027-02-14")], today)!;
+    expect(de.text).toContain("In den nächsten 12 Monaten läuft 1 Sache ab:");
+    expect(de.text).toContain("14. Februar 2027, in 2 Monaten, keine Erinnerung");
+    expect(de.action?.title).toContain("läuft am 14. Februar 2027 ab");
   });
 
   test("dates and amounts only count as checked when the letter says them", () => {
