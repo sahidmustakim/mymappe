@@ -6,7 +6,10 @@ import {
   DEFAULT_SHOW,
   EMPTY_PROFILE,
   expiresFrom,
+  isDesign,
+  parseDetails,
   shareState,
+  type CardDetails,
   type Profile,
   type Share,
   type ShareInput,
@@ -23,6 +26,8 @@ type ShareRow = {
   title: string;
   note: string | null;
   color: string;
+  design: string;
+  details: unknown;
   owner_name: string | null;
   allow_download: boolean;
   pin_hash: string | null;
@@ -45,6 +50,8 @@ export const toShare = (r: ShareRow): Share => ({
   title: r.title,
   note: r.note,
   color: r.color,
+  design: isDesign(r.design) ? r.design : "documents",
+  details: (isDesign(r.design) && parseDetails(r.design, r.details)) || {},
   ownerName: r.owner_name,
   allowDownload: r.allow_download,
   hasPin: !!r.pin_hash,
@@ -109,6 +116,18 @@ async function ownsTarget(userId: string, kind: Share["kind"], id: string | null
   return !!f && folderAlive(userId, f.folder_id);
 }
 
+/** A cover must be an image the visitor can already reach through this share. */
+async function coverAllowed(userId: string, kind: Share["kind"], targetId: string | null, details: CardDetails) {
+  const id = details.cover?.fileId;
+  if (!id) return true;
+  if (kind === "profile" || !targetId) return false;
+  const sql = await db();
+  const [f] = (await sql`select folder_id, mime from files where id = ${id} and user_id = ${userId} and deleted_at is null`) as { folder_id: string; mime: string | null }[];
+  if (!f || !f.mime?.startsWith("image/")) return false;
+  if (kind === "file") return id === targetId;
+  return folderInShare({ kind, target_id: targetId, user_id: userId } as ShareRow, f.folder_id);
+}
+
 export async function listShares(userId: string): Promise<Share[]> {
   const sql = await db();
   const rows = (await sql`select * from shares where user_id = ${userId} order by created_at desc`) as ShareRow[];
@@ -117,11 +136,13 @@ export async function listShares(userId: string): Promise<Share[]> {
 
 export async function createShare(userId: string, input: ShareInput): Promise<Share | null> {
   if (!(await ownsTarget(userId, input.kind, input.targetId))) return null;
+  if (!(await coverAllowed(userId, input.kind, input.targetId, input.details))) return null;
   const sql = await db();
   const expires = expiresFrom(input.expiresIn);
   const [r] = (await sql`
-    insert into shares (user_id, slug, kind, target_id, title, note, color, owner_name, allow_download, pin_hash, expires_at)
+    insert into shares (user_id, slug, kind, target_id, title, note, color, design, details, owner_name, allow_download, pin_hash, expires_at)
     values (${userId}, ${randomToken(12)}, ${input.kind}, ${input.targetId}, ${input.title}, ${input.note}, ${input.color},
+            ${input.design}, ${JSON.stringify(input.details)}::jsonb,
             ${input.ownerName}, ${input.allowDownload}, ${input.pin ? await hashPin(input.pin) : null},
             ${expires ? new Date(expires).toISOString() : null})
     returning *`) as ShareRow[];
@@ -132,6 +153,7 @@ export async function updateShare(userId: string, id: string, p: SharePatch): Pr
   const sql = await db();
   const [cur] = (await sql`select * from shares where id = ${id} and user_id = ${userId} and revoked_at is null`) as ShareRow[];
   if (!cur) return null;
+  if (p.details && !(await coverAllowed(userId, cur.kind, cur.target_id, p.details))) return null;
   const pin = "pin" in p ? (p.pin ? await hashPin(p.pin) : null) : cur.pin_hash;
   const expires = p.expiresIn ? expiresFrom(p.expiresIn) : ms(cur.expires_at);
   const [r] = (await sql`
@@ -139,6 +161,8 @@ export async function updateShare(userId: string, id: string, p: SharePatch): Pr
       title = ${p.title ?? cur.title},
       note = ${"note" in p ? (p.note ?? null) : cur.note},
       color = ${p.color ?? cur.color},
+      design = ${p.design ?? cur.design},
+      details = ${p.details ? JSON.stringify(p.details) : JSON.stringify(cur.details ?? {})}::jsonb,
       owner_name = ${"ownerName" in p ? (p.ownerName ?? null) : cur.owner_name},
       allow_download = ${p.allowDownload ?? cur.allow_download},
       pin_hash = ${pin},

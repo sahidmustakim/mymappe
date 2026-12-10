@@ -259,6 +259,8 @@ export function createDemoStore(): FolderStore {
         title: input.title,
         note: input.note,
         color: input.color,
+        design: input.design,
+        details: input.details,
         ownerName: input.ownerName,
         allowDownload: input.allowDownload,
         hasPin: !!input.pin,
@@ -280,6 +282,7 @@ export function createDemoStore(): FolderStore {
         ...("title" in p && { title: p.title }),
         ...("note" in p && { note: p.note ?? null }),
         ...("color" in p && { color: p.color }),
+        ...(p.design && { design: p.design, details: p.details ?? {} }),
         ...("ownerName" in p && { ownerName: p.ownerName ?? null }),
         ...("allowDownload" in p && { allowDownload: p.allowDownload }),
         ...("pin" in p && { pin: p.pin ?? null, hasPin: !!p.pin }),
@@ -479,7 +482,8 @@ function masked(i: DemoItem, files: Map<string, { id: string; name: string; mime
 export function demoShares(): DemoShare[] {
   try {
     const v = JSON.parse(localStorage.getItem(SHARES_KEY) ?? "[]");
-    return Array.isArray(v) ? (v as DemoShare[]) : [];
+    // Cards made before v1.2 have no design: they keep the bank-card look.
+    return Array.isArray(v) ? (v as DemoShare[]).map((x) => ({ ...x, design: x.design ?? "documents", details: x.details ?? {} })) : [];
   } catch {
     return [];
   }
