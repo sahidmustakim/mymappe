@@ -6,6 +6,15 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-10
+
+### Added
+- **PDF reading screen.** A PDF you upload, or open with Details and "Read this PDF", opens beside its pages: thumbnails on the left, the page in the middle with what was found outlined (ID lines in blue, QR codes in green), and "Found in this PDF" on the right:
+  - IDs with their check digits, and "Review and add to Profile".
+  - QR codes with what kind they are, and "Show what it holds", which opens the scanner's checked result.
+  - The full text, with Find. Scanned pages are read like photos, so their text is found too.
+- **Attach a scan in a Profile form and it fills the form.** The scan is read on your device, its check digits are tested, and empty fields are filled. The form says whether the check digits match, which values it is not sure about, and if the document has expired. Nothing is saved until you tap Save.
+
 ## [0.9.0] - 2026-12-10
 
 ### Added

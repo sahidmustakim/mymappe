@@ -44,6 +44,8 @@ import QrScanner from "@/components/qr/QrScanner";
 import { FileGlyph } from "@/components/files/FileCard";
 import { isImage, warmUp } from "@/lib/smart/ocr";
 import { isPdfFile } from "@/lib/pdf";
+import type { Line } from "@/lib/smart/extract";
+import PdfReader from "@/components/smart/PdfReader";
 import type { FoundFile } from "@/lib/smart/notes";
 import FolderPicker from "@/components/files/FolderPicker";
 import FolderView from "@/components/files/FolderView";
@@ -93,7 +95,10 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
   const [account, setAccount] = useState(false);
   const [keepOriginal, setKeepOriginal] = useState(false);
   const [smartOn, setSmartOn] = useState(true);
-  const [smart, setSmart] = useState<{ key: number; images: File[]; pdf?: File; saved: Promise<FileItem | null> } | null>(null);
+  const [smart, setSmart] = useState<{ key: number; images: File[]; pdf?: File; preread?: { lines: Line[]; preview: Blob; name: string }; saved: Promise<FileItem | null> } | null>(null);
+  /** A PDF open in the reading screen (v0.9.1). */
+  const [pdfRead, setPdfRead] = useState<{ key: number; pdf: File; saved: Promise<FileItem | null> } | null>(null);
+  const [qrStart, setQrStart] = useState<{ text: string; image: Blob; source: string } | null>(null);
   const [usage, setUsage] = useState<{ used: number; limit: number } | null>(null);
   const [folders, setFolders] = useState<Folder[] | null>(null);
   const [filter, setFilter] = useState<FolderFilter>("all");
@@ -551,7 +556,8 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
       let settle: (f: FileItem | null) => void = () => {};
       if (readable || readPdfFile) {
         const saved = new Promise<FileItem | null>((ok) => (settle = ok));
-        setSmart(readPdfFile ? { key: Date.now(), images: [], pdf: files[0], saved } : { key: Date.now(), images: files, saved });
+        if (readPdfFile) setPdfRead({ key: Date.now(), pdf: files[0], saved });
+        else setSmart({ key: Date.now(), images: files, saved });
       }
       if (live && !readable && !readPdfFile) say(scan && !keepOriginal ? "Preparing scan…" : files.length === 1 ? `Uploading ${files[0].name}…` : `Uploading ${files.length} files…`);
       let result;
@@ -1631,7 +1637,8 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
             try {
               const blob = await (await fetch(store.fileUrl(file))).blob();
               const f = new File([blob], file.name, { type: file.mime });
-              setSmart(isPdfFile(f) ? { key: Date.now(), images: [], pdf: f, saved: Promise.resolve(file) } : { key: Date.now(), images: [f], saved: Promise.resolve(file) });
+              if (isPdfFile(f)) setPdfRead({ key: Date.now(), pdf: f, saved: Promise.resolve(file) });
+              else setSmart({ key: Date.now(), images: [f], saved: Promise.resolve(file) });
             } catch {
               say("Could not open this file");
             }
@@ -1642,11 +1649,34 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
 
       {qr && store && (
         <QrScanner
+          key={qrStart ? qrStart.source : "scan"}
           store={store}
-          onClose={() => setQr(false)}
+          start={qrStart ?? undefined}
+          onClose={() => {
+            setQr(false);
+            setQrStart(null);
+          }}
           onShares={() => {
             setQr(false);
+            setQrStart(null);
+            setPdfRead(null);
             goShares();
+          }}
+          say={say}
+        />
+      )}
+
+      {pdfRead && store && (
+        <PdfReader
+          key={pdfRead.key}
+          store={store}
+          pdf={pdfRead.pdf}
+          saved={pdfRead.saved}
+          onClose={() => setPdfRead(null)}
+          onReview={(lines, preview) => setSmart({ key: Date.now(), images: [], preread: { lines, preview, name: pdfRead.pdf.name }, saved: pdfRead.saved })}
+          onQr={(start) => {
+            setQrStart(start);
+            setQr(true);
           }}
           say={say}
         />
@@ -1658,6 +1688,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
           store={store}
           images={smart.images}
           pdf={smart.pdf}
+          preread={smart.preread}
           saved={smart.saved}
           onClose={() => setSmart(null)}
           onAdded={(next, what) => {

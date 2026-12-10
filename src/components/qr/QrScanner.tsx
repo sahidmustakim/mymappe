@@ -16,6 +16,8 @@ type Props = {
   /** Opens Shares, for a link of your own. */
   onShares: () => void;
   say: (msg: string) => void;
+  /** A code already found elsewhere (a PDF page): shown at once, on its picture. */
+  start?: { text: string; image: Blob; source: string };
 };
 
 type Found = { result: QrResult; check?: ShareCheck | "error" };
@@ -54,7 +56,7 @@ async function bitmapOf(file: File): Promise<ImageBitmap> {
   }
 }
 
-export default function QrScanner({ store, onClose, onShares, say }: Props) {
+export default function QrScanner({ store, onClose, onShares, say, start }: Props) {
   const video = useRef<HTMLVideoElement>(null);
   const photo = useRef<HTMLInputElement>(null);
   const closeBtn = useRef<HTMLButtonElement>(null);
@@ -68,7 +70,7 @@ export default function QrScanner({ store, onClose, onShares, say }: Props) {
   const foundRef = useRef<Found | null>(null);
   const track = useRef<MediaStreamTrack | null>(null);
   /** On a computer the scanner starts with pictures and PDFs; the webcam only runs when chosen. */
-  const [mode, setMode] = useState<"camera" | "file">(() => (window.matchMedia("(min-width: 900px) and (pointer: fine)").matches ? "file" : "camera"));
+  const [mode, setMode] = useState<"camera" | "file">(() => (start || window.matchMedia("(min-width: 900px) and (pointer: fine)").matches ? "file" : "camera"));
   /** Where the code came from: a file name and, for a PDF, the page. */
   const [source, setSource] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -202,6 +204,21 @@ export default function QrScanner({ store, onClose, onShares, say }: Props) {
       say("Could not open that picture");
     }
   };
+  // A code found on a PDF page: show it straight away.
+  const started = useRef(false);
+  useEffect(() => {
+    if (!start || started.current) return;
+    started.current = true;
+    createImageBitmap(start.image).then(
+      (bmp) => {
+        setStill(bmp);
+        setSource(start.source);
+        show(start.text);
+      },
+      () => show(start.text),
+    );
+  }, [start, show]);
+
   const fromPhotoRef = useRef(fromPhoto);
   useLayoutEffect(() => {
     fromPhotoRef.current = fromPhoto;
