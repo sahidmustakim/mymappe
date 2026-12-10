@@ -38,7 +38,7 @@ async function Shared({ params, searchParams }: Pick<PageProps<"/s/[slug]">, "pa
   const { row, share, state } = found;
   if (state === "frozen" || state === "expired")
     return (
-      <PublicShell color={share.color}>
+      <PublicShell color={share.color} design={share.design}>
         <Unavailable kind={state} share={share} />
       </PublicShell>
     );
@@ -46,7 +46,7 @@ async function Shared({ params, searchParams }: Pick<PageProps<"/s/[slug]">, "pa
   if (!(await isUnlocked(row, (await cookies()).get(unlockCookie(row))?.value))) {
     const err = one(q.pin);
     return (
-      <PublicShell color={share.color}>
+      <PublicShell color={share.color} design={share.design}>
         <PinPad title={share.kind === "file" ? plainTitle(share.title) : share.title} owner={share.ownerName} action={`/s/${slug}/unlock`} initial={err === "wrong" || err === "locked" ? err : undefined} />
       </PublicShell>
     );
@@ -55,10 +55,13 @@ async function Shared({ params, searchParams }: Pick<PageProps<"/s/[slug]">, "pa
   await countView(row.id);
   const base = `/s/${slug}`;
   const fileHref = (id: string, dl = false) => `${base}/f/${id}${dl ? "?download=1" : ""}`;
+  // The cover is shown only after the PIN, and only while it is still a picture inside this share.
+  const coverId = share.details.cover?.fileId;
+  const coverSrc = coverId && (await fileInShare(row, coverId))?.mime.startsWith("image/") ? fileHref(coverId) : null;
 
   if (share.kind === "profile")
     return (
-      <PublicShell color={share.color}>
+      <PublicShell color={share.color} design={share.design}>
         <ProfileCard share={share} row={row} base={base} />
       </PublicShell>
     );
@@ -67,8 +70,8 @@ async function Shared({ params, searchParams }: Pick<PageProps<"/s/[slug]">, "pa
     const f = await publicFile(row);
     if (!f) return <PublicShell color="#6b7280"><Unavailable kind="missing" /></PublicShell>;
     return (
-      <PublicShell color={share.color}>
-        <FileShare share={share} file={f} src={fileHref(f.id)} download={share.allowDownload ? fileHref(f.id, true) : null} />
+      <PublicShell color={share.color} design={share.design}>
+        <FileShare share={share} file={f} src={fileHref(f.id)} download={share.allowDownload ? fileHref(f.id, true) : null} coverSrc={coverSrc} />
       </PublicShell>
     );
   }
@@ -79,11 +82,11 @@ async function Shared({ params, searchParams }: Pick<PageProps<"/s/[slug]">, "pa
     const f = await fileInShare(row, v);
     if (f)
       return (
-        <PublicShell color={share.color}>
+        <PublicShell color={share.color} design={share.design}>
           <a className="pback" href={base}>
             ← {share.title}
           </a>
-          <FileShare share={share} file={f} src={fileHref(f.id)} download={share.allowDownload ? fileHref(f.id, true) : null} />
+          <FileShare share={share} file={f} src={fileHref(f.id)} download={share.allowDownload ? fileHref(f.id, true) : null} coverSrc={coverSrc} />
         </PublicShell>
       );
   }
@@ -91,8 +94,8 @@ async function Shared({ params, searchParams }: Pick<PageProps<"/s/[slug]">, "pa
   const data = await publicFolder(row, d && UUID.test(d) ? d : row.target_id!);
   if (!data) return <PublicShell color="#6b7280"><Unavailable kind="missing" /></PublicShell>;
   return (
-    <PublicShell color={share.color}>
-      <FolderShare share={share} data={data} base={base} rootName={share.title} />
+    <PublicShell color={share.color} design={share.design}>
+      <FolderShare share={share} data={data} base={base} rootName={share.title} coverSrc={coverSrc} />
     </PublicShell>
   );
 }

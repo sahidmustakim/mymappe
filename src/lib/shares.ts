@@ -5,6 +5,79 @@
 
 export type ShareKind = "file" | "folder" | "profile";
 
+/* v1.2 Card designs: one look per reason you share. "documents" is the original bank card. */
+export type CardDesign = "documents" | "ticket" | "postcard" | "work" | "personal" | "minimal";
+export const CARD_DESIGNS: ReadonlyArray<{ key: CardDesign; label: string; hint: string; photo: boolean; soft: boolean }> = [
+  { key: "documents", label: "Documents", hint: "A bank card. For IDs, contracts, letters.", photo: false, soft: true },
+  { key: "work", label: "Work", hint: "A business card. For job applications.", photo: false, soft: false },
+  { key: "postcard", label: "Photos", hint: "A postcard. Opens as a gallery.", photo: true, soft: true },
+  { key: "ticket", label: "Travel", hint: "A boarding pass. Tickets, bookings, insurance.", photo: true, soft: true },
+  { key: "personal", label: "Personal", hint: "Round and playful. For friends and family.", photo: true, soft: true },
+  { key: "minimal", label: "Minimal", hint: "Dark, just a dot of colour. For quick links.", photo: false, soft: false },
+];
+export const isDesign = (v: unknown): v is CardDesign => CARD_DESIGNS.some((d) => d.key === v);
+
+/** Strong colours work on every design; soft ones only where the card itself is coloured. */
+export const STRONG_COLORS = [
+  ["Blue", "#3D7BFA"], ["Green", "#2FA84F"], ["Coral", "#E8552F"], ["Purple", "#7A5AF0"], ["Teal", "#0E9F8E"], ["Rose", "#D9456F"], ["Amber", "#D9900F"], ["Navy", "#1C3041"],
+] as const;
+export const SOFT_COLORS = [
+  ["Sky", "#DCEAFA"], ["Peach", "#FFE9DF"], ["Mint", "#DCF1E5"], ["Lilac", "#EAE4FA"], ["Butter", "#FFF1C9"], ["Ivory", "#FCF8EE"],
+] as const;
+/** True when dark text reads better than white on this colour. */
+export function isLight(hex: string) {
+  const n = parseInt(hex.slice(1), 16);
+  const lin = (v: number) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * lin(n >> 16) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255) > 0.36;
+}
+
+/** Where a cover photo sits: zoom 1 to 3, x and y 0 to 1 (0.5 is centred). */
+export type CardCover = { fileId: string; zoom: number; x: number; y: number };
+/** The extra words a design prints. All short, all optional. */
+export type CardDetails = Partial<{
+  from: string; to: string; city: string; dest: string; dates: string; count: string; role: string; label: string; forWho: string;
+  cover: CardCover;
+}>;
+export const DETAIL_FIELDS: Record<CardDesign, ReadonlyArray<{ key: Exclude<keyof CardDetails, "cover">; label: string; max: number; placeholder: string }>> = {
+  documents: [],
+  work: [
+    { key: "role", label: "Role or field", max: 40, placeholder: "Researcher · Essen, Germany" },
+    { key: "label", label: "Label", max: 16, placeholder: "APPLICATION" },
+  ],
+  postcard: [
+    { key: "count", label: "Photo count", max: 18, placeholder: "42 photos" },
+    { key: "dates", label: "Dates", max: 30, placeholder: "12 – 18 June 2027" },
+  ],
+  ticket: [
+    { key: "from", label: "From", max: 4, placeholder: "DUS" },
+    { key: "to", label: "To", max: 4, placeholder: "LIS" },
+    { key: "city", label: "Departure city", max: 20, placeholder: "Düsseldorf" },
+    { key: "dest", label: "Arrival city", max: 20, placeholder: "Lisbon" },
+    { key: "dates", label: "Trip dates", max: 30, placeholder: "12 – 18 June 2027" },
+  ],
+  personal: [{ key: "forWho", label: "For", max: 20, placeholder: "Anna" }],
+  minimal: [],
+};
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const num = (v: unknown, lo: number, hi: number, d: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
+/** Keeps only the fields the design uses, cleaned and cut to length. Unknown keys are dropped. */
+export function parseDetails(design: CardDesign, v: unknown): CardDetails | null {
+  if (v == null) return {};
+  if (typeof v !== "object" || Array.isArray(v)) return null;
+  const o = v as Record<string, unknown>;
+  const out: CardDetails = {};
+  for (const f of DETAIL_FIELDS[design]) {
+    const t = clean(o[f.key], f.max);
+    if (t) out[f.key] = t;
+  }
+  const c = o.cover as Record<string, unknown> | null | undefined;
+  if (c != null) {
+    if (typeof c !== "object" || typeof c.fileId !== "string" || !UUID_RE.test(c.fileId)) return null;
+    if (CARD_DESIGNS.find((d) => d.key === design)?.photo) out.cover = { fileId: c.fileId, zoom: num(c.zoom, 1, 3, 1), x: num(c.x, 0, 1, 0.5), y: num(c.y, 0, 1, 0.5) };
+  }
+  return out;
+}
+
 export type Share = {
   id: string;
   /** The public part of the link: /s/<slug>. Random and unguessable. */
@@ -15,6 +88,8 @@ export type Share = {
   title: string;
   note: string | null;
   color: string;
+  design: CardDesign;
+  details: CardDetails;
   /** The name visitors see. Your email is never shown. */
   ownerName: string | null;
   allowDownload: boolean;
@@ -46,6 +121,8 @@ export type ShareInput = {
   title: string;
   note: string | null;
   color: string;
+  design: CardDesign;
+  details: CardDetails;
   ownerName: string | null;
   allowDownload: boolean;
   /** Exactly 6 digits, or null for no PIN. */
@@ -58,6 +135,9 @@ export type SharePatch = Partial<{
   title: string;
   note: string | null;
   color: string;
+  /** Design and details always travel together: details are checked against the design. */
+  design: CardDesign;
+  details: CardDetails;
   ownerName: string | null;
   allowDownload: boolean;
   pin: string | null;
@@ -169,7 +249,13 @@ export function parseShareInput(b: unknown): ShareInput | null {
   const title = clean(o.title, 80);
   if (!title || !isHex(o.color) || !isExpiry(o.expiresIn)) return null;
   if (o.pin != null && o.pin !== "" && !isPin(o.pin)) return null;
+  const design = o.design == null ? "documents" : o.design;
+  if (!isDesign(design)) return null;
+  const details = parseDetails(design, o.details);
+  if (!details) return null;
   return {
+    design,
+    details,
     kind,
     targetId,
     title,
@@ -195,6 +281,13 @@ export function parseSharePatch(b: unknown): SharePatch | null {
   if ("color" in o) {
     if (!isHex(o.color)) return null;
     p.color = o.color;
+  }
+  if ("design" in o || "details" in o) {
+    if (!isDesign(o.design)) return null;
+    const details = parseDetails(o.design, o.details);
+    if (!details) return null;
+    p.design = o.design;
+    p.details = details;
   }
   if ("ownerName" in o) p.ownerName = clean(o.ownerName, 60) || null;
   if ("allowDownload" in o) p.allowDownload = o.allowDownload === true;

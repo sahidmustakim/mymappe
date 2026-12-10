@@ -6,7 +6,7 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
 
 ## [Unreleased]
 
-## [1.1.0] - 2026-12-10
+## [1.3.0] - 2026-12-10
 
 ### Added
 - **Mappe's own date picker, in six looks.** The Issued and Expires fields open it instead of the browser's calendar. Pick a look under Account → Date picker, where each one is drawn live:
@@ -17,6 +17,24 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
   - **Neon:** dark, with a glow.
   - **Wheel:** spin day, month and year.
 - Tap the title to jump to months and years. Quick buttons set +1, +5 or +10 years for an expiry, or years ago for an issue date. Arrow keys, Page Up and Down, and Enter work too. On phones it opens as a bottom sheet.
+
+## [1.2.0] - 2026-12-10
+
+### Added
+- **Card designs.** Every share card can have the look that fits why you share it. Pick one when you make the link, or change it later under Settings > Card design; the link and QR code stay the same.
+  - **Documents**: the bank card, for IDs, contracts and letters.
+  - **Work**: a white business card with your initials, your name in a serif, your role and one accent line. For job applications.
+  - **Photos**: a postcard made of one of your own pictures. Visitors see the folder as a gallery.
+  - **Travel**: a boarding pass with From and To, the cities, the trip dates and a tear-off stub for the QR code.
+  - **Personal**: a bold colour, round shapes, a tilted polaroid and a heart. "For Anna" above the title.
+  - **Minimal**: dark and monospace, with one dot of colour. For quick, private links.
+- **A colour for every card.** Eight strong colours, six soft ones (for designs where the card itself is coloured) and any colour you like. Text turns dark on soft colours by itself.
+- **Cover photos from the shared folder.** Photos, Travel and Personal can use a picture from the folder (or the shared photo itself). Drag to move it, pinch or scroll to zoom, or use the arrow keys and + or −. Visitors see the cover only after the PIN, and only while the photo is still in the shared folder.
+- **The visitor's page follows the design**: calm paper and a serif name for Work, a gallery for Photos, the route for Travel, round and playful for Personal, dark for Minimal.
+- **Save card** draws the same design as a PNG.
+
+### Changed
+- Cards made before 1.2.0 keep the bank-card look.
 
 ## [1.0.2] - 2026-12-10
 
@@ -249,6 +267,7 @@ First public version.
 - Security baseline: CSP, HSTS, frame deny, no-referrer, Dependabot, CodeQL, secret scanning.
 - Hosted in Frankfurt (fra1).
 
-[Unreleased]: https://github.com/sahidmustakim/mymappe/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/sahidmustakim/mymappe/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/sahidmustakim/mymappe/compare/v1.0.2...v1.2.0
 [0.2.0]: https://github.com/sahidmustakim/mymappe/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/sahidmustakim/mymappe/releases/tag/v0.1.0

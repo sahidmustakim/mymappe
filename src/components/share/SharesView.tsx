@@ -19,6 +19,8 @@ type Props = {
   onDelete: (shares: Share[]) => void;
   onEditProfile: () => void;
   onProfileCard: () => void;
+  /** The address of a card's cover photo, for designs that show one. */
+  coverSrc?: (share: Share) => string | null;
 };
 
 const LABEL = { active: "Active", frozen: "Frozen", expired: "Expired", revoked: "Turned off" } as const;
@@ -61,12 +63,12 @@ function useSwipe(onGone: () => void) {
   };
 }
 
-function EndedCard({ s, origin, onOpen, onDelete }: { s: Share; origin: string; onOpen: () => void; onDelete: () => void }) {
+function EndedCard({ s, origin, onOpen, onDelete, coverSrc }: { s: Share; origin: string; onOpen: () => void; onDelete: () => void; coverSrc?: (share: Share) => string | null }) {
   const swipe = useSwipe(onDelete);
   return (
     <div className="sitem-w ended" {...swipe}>
       <button type="button" className="sitem" onClick={onOpen} aria-label={`${s.title}, ${LABEL[shareState(s)].toLowerCase()}, ${s.views} views`}>
-        <ShareCardView share={s} url={shareUrl(origin, s.slug)} kind={s.kind} title={s.title} color={s.color} owner={s.ownerName} />
+        <ShareCardView share={s} url={shareUrl(origin, s.slug)} kind={s.kind} title={s.title} color={s.color} owner={s.ownerName} design={s.design} details={s.details} coverSrc={coverSrc?.(s)} />
         <span className="smeta">
           <span className={`sstate ${shareState(s)}`}>{LABEL[shareState(s)]}</span>
           <span className="mono">
@@ -82,7 +84,7 @@ function EndedCard({ s, origin, onOpen, onDelete }: { s: Share; origin: string; 
 }
 
 /** Every link you have made: live ones you can arrange, ended ones you can delete. Plus your public profile card. */
-export default function SharesView({ shares, profile, order, onArrange, onBack, onOpen, onDelete, onEditProfile, onProfileCard }: Props) {
+export default function SharesView({ shares, profile, order, onArrange, onBack, onOpen, onDelete, onEditProfile, onProfileCard, coverSrc }: Props) {
   const all = shares ?? [];
   const live = applyOrder(all.filter(isLive), order, (s) => s.id);
   const ended = all.filter((s) => !isLive(s));
@@ -155,7 +157,7 @@ export default function SharesView({ shares, profile, order, onArrange, onBack, 
                   return (
                     <div key={s.id} className="sitem-w" {...arrange.item(s.id)}>
                       <button type="button" className="sitem" onClick={() => onOpen(s)} aria-label={`${s.title}, ${LABEL[shareState(s)].toLowerCase()}, ${s.views} views`} aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight">
-                        <ShareCardView share={s} url={shareUrl(origin, s.slug)} kind={s.kind} title={s.title} color={s.color} owner={s.ownerName} />
+                        <ShareCardView share={s} url={shareUrl(origin, s.slug)} kind={s.kind} title={s.title} color={s.color} owner={s.ownerName} design={s.design} details={s.details} coverSrc={coverSrc?.(s)} />
                         <span className="smeta">
                           <span className={`sstate ${shareState(s)}`}>{LABEL[shareState(s)]}</span>
                           <span className="mono">
@@ -182,7 +184,7 @@ export default function SharesView({ shares, profile, order, onArrange, onBack, 
               </div>
               <div className="sgrid">
                 {ended.map((s) => (
-                  <EndedCard key={s.id} s={s} origin={origin} onOpen={() => onOpen(s)} onDelete={() => onDelete([s])} />
+                  <EndedCard key={s.id} s={s} origin={origin} onOpen={() => onOpen(s)} onDelete={() => onDelete([s])} coverSrc={coverSrc} />
                 ))}
               </div>
               <p className="sgnone">Swipe a card left or tap the bin. Only the card goes; your files stay in your Drive.</p>

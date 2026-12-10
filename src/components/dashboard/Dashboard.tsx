@@ -28,7 +28,7 @@ import { captureFlip, emptyAll, flyToBin, popOut, shred } from "@/lib/motion";
 import FolderIcon from "@/components/folders/FolderIcon";
 import FolderTile from "@/components/folders/FolderTile";
 import FolderMenu, { type MenuAction } from "@/components/folders/FolderMenu";
-import ShareSheet, { type ShareTarget } from "@/components/share/ShareSheet";
+import ShareSheet, { coverSrcOf, type ShareTarget } from "@/components/share/ShareSheet";
 import SharesView from "@/components/share/SharesView";
 import { applyOrder, mergeOrder, type Orders } from "@/lib/order";
 import { useArrange } from "@/lib/arrange";
@@ -1341,6 +1341,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
           onBack={() => go(null)}
           onOpen={openExistingShare}
           onEditProfile={() => goProfile("card")}
+          coverSrc={(s) => coverSrcOf(store, s.details.cover?.fileId)}
           onProfileCard={() => void openShare({ kind: "profile", id: null, name: profile?.name || user?.name || "My profile", color: profile?.color ?? "#3D7BFA" })}
         />
       ) : trashOpen && store ? (
