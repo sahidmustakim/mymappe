@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { mask } from "../src/lib/ask/mask";
-import { findPassages, termsOf } from "../src/lib/ask/find";
+import { findPassages, languageOf, termsOf } from "../src/lib/ask/find";
 import { isProfileQuestion, profileAnswer } from "../src/lib/ask/local";
 import { dateChecked, parseHistory, quoted } from "../src/lib/ask/check";
 import type { ProfileItem } from "../src/lib/profile";
@@ -47,6 +47,14 @@ test.describe("Ask Mappe, without a browser", () => {
     const found = findPassages(docs, termsOf("When does my Mietvertrag end?"));
     expect(found.map((p) => p.doc.id)).toEqual(["1"]);
     expect(termsOf("What is the the and")).toEqual([]);
+  });
+
+  test("answers come in the language of the question, not of the documents", () => {
+    expect(languageOf("Which documents do I have about my residence or visa?")).toBe("English");
+    expect(languageOf("When does my Aufenthaltstitel expire?")).toBe("English");
+    expect(languageOf("Wann läuft mein Aufenthaltstitel ab?")).toBe("German");
+    expect(languageOf("Was muss ich bis zum Termin mitbringen")).toBe("German");
+    expect(languageOf("Finanzamt")).toBe("English");
   });
 
   test("expiry questions are answered from the Profile alone", () => {

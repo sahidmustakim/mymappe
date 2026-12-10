@@ -6,6 +6,12 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-10
+
+### Fixed
+- **Ask Mappe answers in the language you ask in.** An English question gets an English answer even when your documents are in German. Official German words, like Aufenthaltstitel, are kept with their meaning.
+- **The Planner stays on topic.** It searches only for words about your question, so a visa question no longer pulls in rental contracts or health insurance.
+
 ## [1.0.0] - 2026-12-10
 
 ### Added
