@@ -33,13 +33,13 @@ export default function DemoShare({ slug }: { slug: string }) {
     );
   if (state === "frozen" || state === "expired")
     return (
-      <PublicShell color={share.color}>
+      <PublicShell color={share.color} design={share.design}>
         <Unavailable kind={state} share={share} />
       </PublicShell>
     );
   if (share.pin && !unlocked)
     return (
-      <PublicShell color={share.color}>
+      <PublicShell color={share.color} design={share.design}>
         <PinPad
           title={share.kind === "file" ? plainTitle(share.title) : share.title}
           owner={share.ownerName}
@@ -62,12 +62,12 @@ export default function DemoShare({ slug }: { slug: string }) {
 
   if (share.kind === "profile")
     return (
-      <PublicShell color={share.color}>
+      <PublicShell color={share.color} design={share.design}>
         <ProfileShare share={share} profile={demoProfile()} contact={demoContact()} />
       </PublicShell>
     );
   return (
-    <PublicShell color={share.color}>
+    <PublicShell color={share.color} design={share.design}>
       <section className="pcard glass wide">
         <header className="phead">
           <div className="pht">

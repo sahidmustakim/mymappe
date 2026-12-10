@@ -120,6 +120,9 @@ const SCHEMA = [
      created_at timestamptz not null default now()
    )`,
   `create index if not exists reminders_user_idx on reminders (user_id, on_date)`,
+  // v1.2: card designs. Existing cards keep the bank-card look ("documents").
+  `alter table shares add column if not exists design text not null default 'documents'`,
+  `alter table shares add column if not exists details jsonb not null default '{}'`,
 ];
 
 let client: NeonQueryFunction<false, false> | null = null;

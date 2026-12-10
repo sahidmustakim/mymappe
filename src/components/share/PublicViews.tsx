@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { FileItem } from "@/lib/folders";
-import { DEFAULT_FREEZE_MESSAGE, type Profile, type Share } from "@/lib/shares";
+import { DEFAULT_FREEZE_MESSAGE, isLight, type CardDesign, type Profile, type Share } from "@/lib/shares";
+import { Cover } from "./CardFace";
 import Countdown from "./Countdown";
 import { fileDate, fileKind, formatBytes } from "@/lib/uploads";
 import FolderIcon from "@/components/folders/FolderIcon";
@@ -12,9 +13,11 @@ import { DownloadIcon } from "@/components/icons";
  * Nothing about the owner shows except the public name they chose.
  */
 
-export function PublicShell({ color, children }: { color: string; children: ReactNode }) {
+/** The page takes on the card's design: a business page for Work, a gallery for Photos, dark for Minimal. */
+export function PublicShell({ color, design = "documents", children }: { color: string; design?: CardDesign; children: ReactNode }) {
+  const light = design !== "work" && design !== "minimal" && isLight(color);
   return (
-    <main className="pub" style={{ "--c": color } as CSSProperties}>
+    <main className={`pub pd-${design}${light ? " plight" : ""}`} style={{ "--c": color } as CSSProperties}>
       <div className="pubbg" aria-hidden />
       <div className="pubin">{children}</div>
       <footer className="pubft">
@@ -80,11 +83,44 @@ export function Unavailable({ kind, share }: { kind: "frozen" | "expired" | "mis
 /** A title without its file extension: "Passport" rather than "Passport.pdf". */
 export const plainTitle = (t: string) => t.replace(/\.[A-Za-z0-9]{1,6}$/, "") || t;
 
+/** The top of a shared page in the card's design: its cover photo, the route of a trip, who it is for. */
+function Band({ share, coverSrc }: { share: Share; coverSrc: string | null }) {
+  const d = share.details;
+  const cover = share.details.cover && coverSrc ? <Cover src={coverSrc} cover={share.details.cover} className="pband-photo" /> : null;
+  if (share.design === "ticket")
+    return (
+      <div className="pband">
+        {cover}
+        {(d.from || d.to) && (
+          <p className="proute">
+            <b>{d.from || "···"}</b>
+            <span aria-hidden>✈</span>
+            <span className="sr-only">to</span>
+            <b>{d.to || "···"}</b>
+            <small>{[d.city && d.dest ? `${d.city} to ${d.dest}` : d.city || d.dest, d.dates].filter(Boolean).join(" · ")}</small>
+          </p>
+        )}
+      </div>
+    );
+  if (share.design === "postcard" || share.design === "personal")
+    return cover || d.forWho ? (
+      <div className="pband">
+        {cover}
+        {d.forWho && <p className="pfor">For {d.forWho}</p>}
+      </div>
+    ) : null;
+  if (share.design === "work" && d.label) return <p className="plabel mono">{d.label}</p>;
+  return null;
+}
+
 function Head({ share, sub }: { share: Share; sub: string }) {
+  const d = share.details;
+  const extra = share.design === "work" ? d.role : share.design === "postcard" ? [d.count, d.dates].filter(Boolean).join(" · ") : null;
   return (
     <header className="phead">
       <div className="pht">
         <h1>{plainTitle(share.title)}</h1>
+        {extra && <p className="pextra">{extra}</p>}
         <p className="mono">{sub}</p>
         {share.ownerName && <span className="pown">Shared by {share.ownerName}</span>}
       </div>
@@ -102,10 +138,12 @@ function Head({ share, sub }: { share: Share; sub: string }) {
 const Note = ({ share }: { share: Share }) => (share.note ? <p className="pnote">{share.note}</p> : null);
 
 /** One shared file: shown in the page when the browser can, otherwise a card with Download (if allowed). */
-export function FileShare({ share, file, src, download }: { share: Share; file: FileItem; src: string; download: string | null }) {
+export function FileShare({ share, file, src, download, coverSrc = null }: { share: Share; file: FileItem; src: string; download: string | null; coverSrc?: string | null }) {
   const kind = fileKind(file.mime);
   return (
     <section className="pcard glass wide">
+      {/* A photo shared on its own is already the main picture: no band above it. */}
+      {!(kind === "image" && share.details.cover?.fileId === file.id) && <Band share={share} coverSrc={coverSrc} />}
       <Head share={share} sub={`${kindLabel(file)} · ${formatBytes(file.size)}`} />
       <Note share={share} />
       <div className="pstage">
@@ -145,10 +183,14 @@ export type PublicFolderData = {
 };
 
 /** A shared folder: its subfolders and files. Links stay inside the shared folder. */
-export function FolderShare({ share, data, base, rootName }: { share: Share; data: PublicFolderData; base: string; rootName: string }) {
+export function FolderShare({ share, data, base, rootName, coverSrc = null }: { share: Share; data: PublicFolderData; base: string; rootName: string; coverSrc?: string | null }) {
   const empty = !data.folders.length && !data.files.length;
+  // Photos cards open as a gallery: pictures first, as tiles, then anything else as a list.
+  const gallery = share.design === "postcard" ? data.files.filter((f) => fileKind(f.mime) === "image") : [];
+  const listed = gallery.length ? data.files.filter((f) => !gallery.includes(f)) : data.files;
   return (
     <section className="pcard glass wide">
+      {data.isRoot && <Band share={share} coverSrc={coverSrc} />}
       <Head share={share} sub={`Folder · ${data.files.length} ${data.files.length === 1 ? "file" : "files"}`} />
       {!data.isRoot && (
         <nav className="pcrumb" aria-label="Path">
@@ -157,9 +199,21 @@ export function FolderShare({ share, data, base, rootName }: { share: Share; dat
         </nav>
       )}
       <Note share={share} />
+      {gallery.length > 0 && (
+        <ul className="pgal" aria-label="Photos">
+          {gallery.map((f) => (
+            <li key={f.id}>
+              <a href={`${base}?v=${f.id}`} aria-label={f.name}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`${base}/f/${f.id}`} alt="" loading="lazy" decoding="async" />
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
       {empty ? (
         <p className="pempty">This folder is empty.</p>
-      ) : (
+      ) : !data.folders.length && !listed.length ? null : (
         <ul className="plist">
           {data.folders.map((f) => (
             <li key={f.id}>
@@ -172,7 +226,7 @@ export function FolderShare({ share, data, base, rootName }: { share: Share; dat
               </a>
             </li>
           ))}
-          {data.files.map((f) => (
+          {listed.map((f) => (
             <li key={f.id}>
               <a href={`${base}?v=${f.id}`}>
                 <span className="pli">
