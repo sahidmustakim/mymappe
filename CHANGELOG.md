@@ -6,6 +6,18 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
 
 ## [Unreleased]
 
+## [1.5.4] - 2026-12-11
+
+### Fixed
+Readable text across the app, checked on every main screen (home, folders, file viewer, Trash, Shares, the share sheet, Profile, Ask Mappe, menus, the account panel and the bottom bar on phones) in light and dark mode, against the 4.5:1 contrast minimum.
+- **Folder tabs** on pinned folders pick dark or white text, whichever reads better on that colour. Teal, blue, coral and similar colours now get dark text (white was 3.7:1 or less).
+- **Floating surfaces** (the top bar, menus and the account panel) and sheets are less see-through, so their text no longer fades when something busy scrolls behind them.
+- **Dark mode:** secondary grey text is lighter (#b0b0b7), the red for Delete is lighter, and the date picker's blue header is darker so its white text reads.
+- **The Trash count badge** had grey, faded text because of a style meant for something else. It is white on red again.
+- **Profile tiles:** the "+ Add" text and icons on empty sections are readable in every colour (green was 2:1).
+- **Ask Mappe:** "Sent, only when you ask" and the Groq "Q" badge are readable.
+- The counts in the All, Starred and Important buttons are no longer faded.
+
 ## [1.5.3] - 2026-12-11
 
 ### Changed

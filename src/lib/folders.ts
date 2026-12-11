@@ -74,6 +74,28 @@ export const nextColor = (count: number) => FOLDER_COLORS[count % FOLDER_COLORS.
 
 export const filesLabel = (n: number) => `${n} ${n === 1 ? "file" : "files"}`;
 
+/** WCAG contrast between two #rrggbb colours. */
+function contrast(a: string, b: string): number {
+  const lin = (hex: string) => {
+    const n = parseInt(hex.slice(1), 16);
+    const f = (c: number) => (c / 255 <= 0.03928 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * f((n >> 16) & 255) + 0.7152 * f((n >> 8) & 255) + 0.0722 * f(n & 255);
+  };
+  const [x, y] = [lin(a), lin(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+}
+
+/**
+ * Text colour for a pinned folder's tab: white or near-black, whichever reads better on the tab,
+ * which is the folder colour lightened 14% toward white.
+ */
+export function tabInk(hex: string): string {
+  const n = parseInt(hex.slice(1), 16);
+  const mix = (c: number) => Math.round(c * 0.86 + 255 * 0.14);
+  const tab = "#" + [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => mix(c).toString(16).padStart(2, "0")).join("");
+  return contrast(tab, "#ffffff") >= contrast(tab, "#141416") ? "#ffffff" : "#141416";
+}
+
 /** Relative luminance, used to pick readable tab text on a coloured folder. */
 export const luminance = (hex: string) => {
   const n = parseInt(hex.slice(1), 16);
