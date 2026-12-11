@@ -3,7 +3,7 @@ import CardDemo from "@/components/landing/CardDemo";
 
 export const metadata: Metadata = { title: { absolute: "Mappe · Every letter, in its folder" } };
 
-const GUIDE = "https://github.com/sahidmustakim/mymappe/blob/main/docs/SETUP.md";
+const GUIDE = "/guide";
 const CODE = "https://github.com/sahidmustakim/mymappe";
 
 const STEPS = [
@@ -161,7 +161,7 @@ export default function Landing() {
             you and makes your secret keys.
           </p>
           <div className="lp-actions center">
-            <a href={GUIDE} className="lp-btn big" target="_blank" rel="noreferrer">Read the setup guide</a>
+            <a href={GUIDE} className="lp-btn big">Read the setup guide</a>
             <a href={CODE} className="lp-btn big ghost" target="_blank" rel="noreferrer">See the code</a>
           </div>
           <ul className="lp-chips">

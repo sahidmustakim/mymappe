@@ -201,11 +201,22 @@ test("setup Copy buttons announce success, and select the text when the clipboar
   expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(origin);
 });
 
+test("the setup guide is a page on the site, and its contents links jump to the right section", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Read the setup guide" }).click();
+  await expect(page).toHaveURL(/\/guide$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Set up your own Mappe" })).toBeVisible();
+  await page.getByRole("link", { name: "Connect Google sign-in" }).first().click();
+  await expect(page).toHaveURL(/#6-connect-google-sign-in$/);
+  await expect(page.locator('[id="6-connect-google-sign-in"]')).toBeInViewport();
+  await expect(page.getByRole("link", { name: /^changelog/ })).toHaveAttribute("href", /github\.com\/sahidmustakim\/mymappe\/blob\/main\/CHANGELOG\.md$/);
+});
+
 test("the landing page explains Mappe, its card demo switches designs, and it links to sign-in and the guide", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Every letter,\s*in its folder\./);
   await expect(page.getByRole("link", { name: "Sign in with Google" })).toHaveAttribute("href", "/signin");
-  await expect(page.getByRole("link", { name: "Read the setup guide" })).toHaveAttribute("href", /docs\/SETUP\.md$/);
+  await expect(page.getByRole("link", { name: "Read the setup guide" })).toHaveAttribute("href", "/guide");
   const travel = page.getByRole("group", { name: "Card design" }).getByRole("button", { name: "Travel" });
   await travel.click();
   await expect(travel).toHaveAttribute("aria-pressed", "true");

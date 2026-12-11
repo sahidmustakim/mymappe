@@ -6,6 +6,11 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-11
+
+### Changed
+- **The setup guide is now a page on your own site, at /guide.** "Read the setup guide" on the home page and "Open the full guide" on the setup page open it there, instead of sending you to GitHub. The page is built from the same guide file, so both always match. Its contents links jump to each section, and the "check that everything works" list has real tick boxes. Links to other project files, such as the changelog, still open on GitHub.
+
 ## [1.5.0] - 2026-12-11
 
 ### Changed
