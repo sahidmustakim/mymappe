@@ -6,6 +6,13 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
 
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-11
+
+### Fixed
+- **Landing page accessibility (WCAG 2.2 AA audit).**
+  - The "12 files · pinned" line on the hero's blue folder was faded to 4.4:1 contrast; it is now full white.
+  - The "Generate the code again" button no longer has the arrow symbol read aloud as part of its name.
+
 ## [1.4.1] - 2026-12-11
 
 ### Fixed

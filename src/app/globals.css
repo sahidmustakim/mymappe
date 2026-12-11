@@ -1825,7 +1825,7 @@ fieldset.field > legend { margin-bottom: 6px; }
 .lp-tab { position: absolute; left: 0; top: 0; width: 44%; height: 40px; background: #2f63d6; border-radius: 16px 16px 0 0; }
 .lp-body { position: absolute; left: 0; right: 0; top: 22px; bottom: 0; box-sizing: border-box; padding: 26px 28px; display: flex; flex-direction: column; justify-content: flex-end; background: #2f63d6; color: #fff; border-radius: 0 18px 18px 18px; box-shadow: 0 24px 50px -24px rgba(30, 60, 140, 0.6); }
 .lp-body strong { font-family: var(--font-display); font-weight: 600; font-size: 26px; }
-.lp-body span { font-size: 14px; opacity: 0.85; }
+.lp-body span { font-size: 14px; }
 .lp-toast { position: absolute; left: 50%; bottom: 40px; z-index: 4; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; white-space: nowrap; padding: 12px 18px; border-radius: 16px; font-size: 14px; background: rgba(28, 28, 30, 0.92); color: #fff; animation: lpToast 4.8s ease 3 forwards; }
 .lp-toast span { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; background: #1f9d55; }
 .lp-band { background: var(--lpb); padding: 96px 24px; }
