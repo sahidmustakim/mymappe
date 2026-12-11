@@ -216,7 +216,8 @@ test("the guide's How it works animation plays, pauses, and can be stepped throu
   const ctx = await browser.newContext({ reducedMotion: "no-preference" });
   const page = await ctx.newPage();
   await page.goto(new URL("/guide#1-how-it-works-in-one-minute", test.info().project.use.baseURL).href);
-  const fig = page.getByRole("figure", { name: /How Mappe works/ });
+  const fig = page.getByRole("figure", { name: /How Mappe's parts work together/ });
+  await fig.scrollIntoViewIfNeeded();
   await expect(fig.getByRole("button", { name: "Pause" })).toBeVisible();
   await expect(fig).toContainText("1/5", { timeout: 2000 });
   await expect(fig).toContainText("2/5", { timeout: 6000 });
@@ -233,10 +234,23 @@ test("with reduced motion, the How it works animation starts paused", async ({ b
   const ctx = await browser.newContext({ reducedMotion: "reduce" });
   const page = await ctx.newPage();
   await page.goto(new URL("/guide#1-how-it-works-in-one-minute", test.info().project.use.baseURL).href);
-  const fig = page.getByRole("figure", { name: /How Mappe works/ });
+  const fig = page.getByRole("figure", { name: /How Mappe's parts work together/ });
   await expect(fig.getByRole("button", { name: "Play" })).toBeVisible();
   await page.waitForTimeout(4600);
   await expect(fig).toContainText("1/5");
+  await ctx.close();
+});
+
+test("on the landing page, the folder's count goes from 12 to 13 files as the letter lands", async ({ browser }) => {
+  const ctx = await browser.newContext({ reducedMotion: "no-preference" });
+  const page = await ctx.newPage();
+  await page.goto(new URL("/", test.info().project.use.baseURL).href);
+  const was = page.locator(".lp-count .was");
+  const now = page.locator(".lp-count .now");
+  await expect(was).toHaveCSS("opacity", "1");
+  await expect(now).toHaveCSS("opacity", "0");
+  await expect(now).toHaveCSS("opacity", "1", { timeout: 4000 });
+  await expect(was).toHaveCSS("opacity", "0");
   await ctx.close();
 });
 

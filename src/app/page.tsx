@@ -84,7 +84,11 @@ export default function Landing() {
                 <div className="lp-tab" />
                 <div className="lp-body">
                   <strong>Bank</strong>
-                  <span>12 files · pinned</span>
+                  <span className="lp-count">
+                    {/* The count goes up the moment the letter lands in the folder. */}
+                    <span className="was" aria-hidden="true">12 files · pinned</span>
+                    <span className="now">13 files · pinned</span>
+                  </span>
                 </div>
               </div>
             </div>
