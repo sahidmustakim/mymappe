@@ -170,6 +170,7 @@ test("the landing page explains Mappe, its card demo switches designs, and it li
   await travel.click();
   await expect(travel).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("img", { name: /Travel share card: Lisbon trip/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Generate the code again", exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/signin$/);
 });

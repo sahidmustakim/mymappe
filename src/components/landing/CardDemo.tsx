@@ -56,7 +56,7 @@ export default function CardDemo() {
           ))}
         </div>
         <button type="button" className="lp-regen" onClick={() => setSeed((s) => s + 1)}>
-          ↻ Generate the code again
+          <span aria-hidden="true">↻</span> Generate the code again
         </button>
       </div>
       <div className="lp-cardwrap">
