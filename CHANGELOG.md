@@ -6,6 +6,14 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-11
+
+### Changed
+- **The setup page is now a guided walkthrough.** It shows one step at a time, with a progress bar and an icon for each step. Every click for Google sign-in is written out on the page, so the guide no longer has to be open beside it. Each step has Copy buttons for every value, including the Google scopes and website details, and Back and Next buttons.
+- **Tick boxes that are remembered.** Each part of a step has a tick box. Ticked parts fold away, and ticks and the current step stay in this browser, so leaving for Vercel or Google and coming back loses nothing. Links to other sites open in a new tab.
+- **Who may sign in** builds the ALLOWED_EMAILS value from the addresses you type, ready to copy. The address stays on the page.
+- **Check my settings** on the last step reloads the page after a redeploy. Ask Mappe's optional keys are explained there too.
+
 ## [1.4.3] - 2026-12-11
 
 ### Fixed
