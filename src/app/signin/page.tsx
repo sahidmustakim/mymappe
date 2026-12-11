@@ -25,7 +25,8 @@ export default function SignIn() {
         ) : (
           <>
             <p>Sign-in is not set up on this copy yet, so Mappe runs in demo mode.</p>
-            <a className="g" href="/app">Open demo</a>
+            <a className="g" href="/setup">Finish setting up</a>
+            <a href="/app">Open the demo</a>
           </>
         )}
         <small>

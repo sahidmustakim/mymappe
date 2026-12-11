@@ -4,7 +4,7 @@ Your papers, your links and your share cards, kept in **your own Google Drive**.
 
 Mappe is a free, open-source personal document vault. Snap or upload a letter, give it a name, and it lands in the right folder of your own Drive. Share any part of it as a bank-card style link or QR code that expires when you say.
 
-> **Status:** v1.3.1. Google sign-in, real Drive storage, folders inside folders, a file viewer for any file type, a Trash, share links with QR cards in six designs (freeze, expiry, PIN, your own colour and cover photo), an encrypted profile with expiry reminders and a date picker in six looks, Smart scan (reads passports, IDs, tax IDs and IBANs from photos and PDFs on your device), drag to arrange, a QR scanner that checks Mappe links before they open, and Ask Mappe, an AI team that answers from your own documents, work. Mappe is built to be **self-hosted**: each person runs a private copy for their own documents. Follow the [setup guide](docs/SETUP.md).
+> **Status:** v1.4.0. Google sign-in, real Drive storage, folders inside folders, a file viewer for any file type, a Trash, share links with QR cards in six designs (freeze, expiry, PIN, your own colour and cover photo), an encrypted profile with expiry reminders and a date picker in six looks, Smart scan (reads passports, IDs, tax IDs and IBANs from photos and PDFs on your device), drag to arrange, a QR scanner that checks Mappe links before they open, and Ask Mappe, an AI team that answers from your own documents, work. Mappe is built to be **self-hosted**: each person runs a private copy for their own documents. Follow the [setup guide](docs/SETUP.md).
 
 ## Features
 
@@ -23,7 +23,8 @@ Mappe is a free, open-source personal document vault. Snap or upload a letter, g
 | 3 | PDF reading screen with outlined finds and Find in text; a scan attached in a Profile form fills it | Done (v0.9.1) |
 | 3 | Card designs: Documents, Work, Photos, Travel, Personal and Minimal, any colour, a cover photo from the folder, and a visitor page that follows the design | Done (v1.2.0) |
 | 4 | Ask Mappe: an AI team (Gemini and Groq free tiers) that searches, reads and explains your documents, with sources, masked numbers and reminders that wait for your tap | Done (v1.0.0) |
-| 5 | Animated landing page and full self-hosting guide | Planned |
+| 5 | Self-hosting guide for non-technical people, and a setup checklist page that makes the secret keys | Done (v1.4.0) |
+| 5 | Animated landing page | Planned |
 
 ## Where your data lives
 
@@ -36,7 +37,9 @@ Read [SECURITY.md](SECURITY.md) for the full model.
 
 ## Set up your own copy
 
-The **[setup guide](docs/SETUP.md)** walks through everything step by step: requirements, the Google project, the free database, hosting on Vercel and running it on your computer.
+The **[setup guide](docs/SETUP.md)** walks through everything click by click, in about 45 minutes. **No coding and nothing to install:** it all happens in your browser, on free accounts (GitHub, Vercel, Google). Once your copy is online, its `/setup` page shows which steps are left, gives you the exact addresses to paste into Google, and makes your secret keys.
+
+Developers can also run it on their own computer or server; see the end of the guide.
 
 Quick try without any accounts (demo mode, saved in your browser only):
 

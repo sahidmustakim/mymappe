@@ -31,7 +31,7 @@ Mappe holds personal documents, so security is part of the design, not an add-on
 - Visitors see only the public name the owner typed on the card, never the owner's email or Drive details. Downloads are off unless the owner turns them on. Shared pages send `noindex`.
 - Viewers of a share link never receive a Drive link or file id; the server streams the file.
 - Ask Mappe (`POST /api/ask`, `POST /api/ask/explain`) needs the session and a same-site Origin. Only the question goes to the Planner (Groq). Only the passages that answer it go to the Reader (Gemini), never whole files, photos or scans, together with Profile labels and dates.
-- Before text leaves the server, `mask()` (`src/lib/ask/mask.ts`) replaces these with markers: ID and passport numbers, the machine-readable lines, IBANs, Steuernummer, tax IDs, health insurance numbers and other long numbers.
+- Before text leaves the server, `mask()` (`src/lib/ask/mask.ts`) replaces these with markers: ID and passport numbers, the machine-readable lines, IBANs, Steuernummer, tax IDs, health insurance numbers, online-banking logins and customer numbers (the value after labels such as "Deutsche Bank ID" or "Kundennummer"), and other long numbers.
 - The Reader's prompt marks document text as data and tells it never to follow instructions found inside. Answers are shown as plain text with no HTML.
 - Explained checks each date and amount against the file's own text, and marks any it cannot find.
 - Questions about expiry dates are answered from the Profile with no AI at all.
