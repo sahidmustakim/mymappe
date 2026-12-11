@@ -6,6 +6,15 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-11
+
+### Added
+- **An animated landing page** at the home address, instead of going straight to the app. A bank letter drops into its folder, a share card can be switched between designs while its QR code builds itself from dots, and a dark section shows what an AI sees of a bank letter (numbers hidden). It links to Sign in, the setup guide and the code, works in light and dark mode and on phones, and stays still for people who turn off motion.
+- **Setup page for a fresh copy** at `/setup`. It lists which steps are left (database, Google sign-in, two secret keys, who may sign in), shows the exact addresses to paste into Google with Copy buttons, and makes the two secret keys in the browser. It shows whether a setting is there, never its value, and once everything is set it only says "This Mappe is set up". The sign-in page of an unfinished copy links to it.
+
+### Changed
+- **The setup guide is rewritten for people who don't code.** Everything happens in the browser on free accounts: fork on GitHub, import into Vercel, add the Neon database from Vercel's Storage tab, connect Google click by click, then go live. New parts: keeping Mappe up to date with Sync fork and Instant Rollback, backups, your own domain, free limits, and a longer troubleshooting table. Commands for running on your own computer or server moved to a "For developers" part at the end.
+
 ## [1.3.1] - 2026-12-10
 
 ### Fixed

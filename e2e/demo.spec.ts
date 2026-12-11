@@ -145,3 +145,31 @@ test.describe("with motion", () => {
     await expect(page.locator(".bin, .paperball, .puff, .ghost-fly")).toHaveCount(0, { timeout: 6000 });
   });
 });
+
+test("a fresh copy's setup page lists what is missing and makes two valid keys in the browser", async ({ page }) => {
+  await page.goto("/setup");
+  await expect(page.getByRole("heading", { name: "Finish setting up" })).toBeVisible();
+  await expect(page.getByText("Authorized redirect URI")).toBeVisible();
+  const origin = new URL(page.url()).origin;
+  await expect(page.locator(".su-val code").nth(1)).toHaveText(`${origin}/api/auth/callback/google`);
+  await page.getByRole("button", { name: "Make my two keys" }).click();
+  const keys = await page.locator(".su-val code").allInnerTexts();
+  const [auth, enc] = keys.slice(-2);
+  expect(auth).not.toBe(enc);
+  for (const k of [auth, enc]) expect(Buffer.from(k, "base64")).toHaveLength(32);
+  await page.goto("/signin");
+  await expect(page.getByRole("link", { name: "Finish setting up" })).toHaveAttribute("href", "/setup");
+});
+
+test("the landing page explains Mappe, its card demo switches designs, and it links to sign-in and the guide", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Every letter,\s*in its folder\./);
+  await expect(page.getByRole("link", { name: "Sign in with Google" })).toHaveAttribute("href", "/signin");
+  await expect(page.getByRole("link", { name: "Read the setup guide" })).toHaveAttribute("href", /docs\/SETUP\.md$/);
+  const travel = page.getByRole("group", { name: "Card design" }).getByRole("button", { name: "Travel" });
+  await travel.click();
+  await expect(travel).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("img", { name: /Travel share card: Lisbon trip/ })).toBeVisible();
+  await page.getByRole("link", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/signin$/);
+});
