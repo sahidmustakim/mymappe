@@ -9,18 +9,18 @@
   --panel: light-dark(#fafaf8, #141416);
   --tile: light-dark(#f5f5f3, #1c1c1f);
   --ink: light-dark(#1c1c1e, #f2f2f4);
-  --muted: light-dark(#7a7a80, #9a9aa1);
+  --muted: light-dark(#5f5f66, #9a9aa1);
   --line: light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.07));
   --hi: light-dark(#ffffff, rgba(255, 255, 255, 0.06));
   --glass: light-dark(rgba(255, 255, 255, 0.58), rgba(36, 36, 40, 0.55));
   --gedge: light-dark(rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.16));
   --btn: light-dark(#1c1c1e, #f2f2f4);
   --btnink: light-dark(#ffffff, #111113);
-  --imp: light-dark(#e2532c, #ff8a5c);
+  --imp: light-dark(#a8391a, #ff8a5c);
   --star: light-dark(#f0a818, #ffc53d);
   --shadow: light-dark(rgba(20, 20, 30, 0.18), rgba(0, 0, 0, 0.6));
-  --sel: #3d7bfa;
-  --danger: light-dark(#e5352b, #ff6961);
+  --sel: light-dark(#2a5bd0, #3d7bfa);
+  --danger: light-dark(#c42a20, #ff6961);
   --ease: cubic-bezier(0.22, 0.9, 0.24, 1);
 }
 
@@ -1772,7 +1772,7 @@ fieldset.field > legend { margin-bottom: 6px; }
 .setup ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
 .su-step { display: grid; grid-template-columns: 36px 1fr; gap: 14px; padding: 20px; border-radius: 22px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--gedge), 0 10px 30px -18px var(--shadow); }
 .su-step.done { opacity: 0.72; }
-.su-dot { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-size: 14px; background: color-mix(in srgb, var(--sel) 14%, transparent); color: var(--sel); }
+.su-dot { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-size: 14px; background: color-mix(in srgb, var(--sel) 14%, transparent); color: light-dark(var(--sel), #8fb2ff); }
 .su-step.done .su-dot { background: #1f9d55; color: #fff; }
 .su-step h2 { margin: 4px 0 8px; font-size: 18px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .su-state { font-size: 12px; font-weight: 500; color: var(--muted); }
@@ -1783,6 +1783,7 @@ fieldset.field > legend { margin-bottom: 6px; }
 .su-val code { font-family: var(--font-mono); font-size: 13px; word-break: break-all; }
 .su-copy { border: 0; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; background: var(--btn); color: var(--btnink); cursor: pointer; }
 .su-warn { color: var(--imp); }
+.su-copyfail { grid-column: 1 / -1; margin: 2px 0 0 !important; font-size: 13px; color: var(--imp); }
 .setup .g { display: inline-flex; margin: 0 0 10px; padding: 10px 18px; border: 0; border-radius: 999px; background: var(--btn); color: var(--btnink); font: inherit; font-weight: 600; cursor: pointer; }
 
 /* v1.4 Landing page */

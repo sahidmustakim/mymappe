@@ -161,6 +161,24 @@ test("a fresh copy's setup page lists what is missing and makes two valid keys i
   await expect(page.getByRole("link", { name: "Finish setting up" })).toHaveAttribute("href", "/setup");
 });
 
+test("setup Copy buttons announce success, and select the text when the clipboard is blocked", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/setup");
+  const row = page.locator(".su-val").filter({ hasText: "Authorized redirect URI" });
+  await row.getByRole("button", { name: "Copy Authorized redirect URI" }).click();
+  await expect(row.getByRole("status")).toHaveText("Authorized redirect URI copied");
+  await expect(row.getByRole("button")).toHaveText("Copied");
+  const origin = new URL(page.url()).origin;
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${origin}/api/auth/callback/google`);
+
+  await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error("blocked")); });
+  const origRow = page.locator(".su-val").filter({ hasText: "Authorized JavaScript origin" });
+  await origRow.getByRole("button", { name: "Copy Authorized JavaScript origin" }).click();
+  await expect(origRow.getByText(/Couldn't copy here/)).toBeVisible();
+  await expect(origRow.getByRole("status")).toHaveText(/Couldn't copy Authorized JavaScript origin/);
+  expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(origin);
+});
+
 test("the landing page explains Mappe, its card demo switches designs, and it links to sign-in and the guide", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Every letter,\s*in its folder\./);

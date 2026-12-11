@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 
 export type SetupState = {
   database: boolean;
   google: boolean;
   authSecret: boolean;
+  authSecretSet: boolean;
   encryptionKey: boolean;
   encryptionKeySet: boolean;
   allowed: number;
@@ -19,30 +20,44 @@ function newKey(): string {
   return btoa(String.fromCharCode(...b));
 }
 
-function Copy({ text, label }: { text: string; label: string }) {
-  const [done, setDone] = useState(false);
-  return (
-    <button
-      type="button"
-      className="su-copy"
-      aria-label={`Copy ${label}`}
-      onClick={async () => {
-        await navigator.clipboard.writeText(text);
-        setDone(true);
-        setTimeout(() => setDone(false), 1600);
-      }}
-    >
-      {done ? "Copied" : "Copy"}
-    </button>
-  );
+/** Selects the text of an element, so it can be copied by hand when the clipboard is blocked. */
+function selectText(el: HTMLElement | null) {
+  if (!el) return;
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  const sel = window.getSelection();
+  sel?.removeAllRanges();
+  sel?.addRange(range);
 }
 
 function Value({ name, value }: { name: string; value: string }) {
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  const codeRef = useRef<HTMLElement>(null);
   return (
     <div className="su-val">
       <span className="su-name">{name}</span>
-      <code>{value}</code>
-      <Copy text={value} label={name} />
+      <code ref={codeRef}>{value}</code>
+      <button
+        type="button"
+        className="su-copy"
+        aria-label={`Copy ${name}`}
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(value);
+            setState("copied");
+            setTimeout(() => setState("idle"), 1600);
+          } catch {
+            selectText(codeRef.current);
+            setState("failed");
+          }
+        }}
+      >
+        {state === "copied" ? "Copied" : "Copy"}
+      </button>
+      {state === "failed" && <p className="su-copyfail">Couldn&apos;t copy here. The text is selected: press Ctrl+C or ⌘C to copy it.</p>}
+      <span className="sr-only" role="status">
+        {state === "copied" ? `${name} copied` : state === "failed" ? `Couldn't copy ${name}. The text is selected.` : ""}
+      </span>
     </div>
   );
 }
@@ -106,6 +121,9 @@ export default function SetupSteps({ state }: { state: SetupState }) {
             Mappe needs two long random keys: one locks your sign-in, one encrypts your private details. They are made here, in your
             browser, and never sent anywhere.
           </p>
+          {state.authSecretSet && !state.authSecret && (
+            <p className="su-warn">AUTH_SECRET is there but too short. Replace it with a new one from below.</p>
+          )}
           {state.encryptionKeySet && !state.encryptionKey && (
             <p className="su-warn">ENCRYPTION_KEY is there but has the wrong format. Replace it with a new one from below.</p>
           )}
