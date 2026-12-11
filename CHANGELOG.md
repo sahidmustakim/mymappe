@@ -6,6 +6,11 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
 
 ## [Unreleased]
 
+## [1.5.2] - 2026-12-11
+
+### Added
+- **"How it works, in one minute" is now an animation** at the top of that section of the guide. In five short parts, a letter or a signal travels between you, Vercel, Google Drive, Neon and GitHub while a caption says what happens. It loops while it is on screen and has a Pause button and a dot for each part. If your device is set to reduce motion, it starts paused and moves only when you pick a part.
+
 ## [1.5.1] - 2026-12-11
 
 ### Changed

@@ -268,6 +268,43 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--sel); outline-o
 .guide article li.task input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: #1f9d55; }
 .guide article li.task input:checked + span { text-decoration: line-through; color: var(--muted); }
 
+/* v1.5.2 Guide: How it works, animated */
+.hw { margin: 4px 0 18px; display: grid; gap: 10px; container-type: inline-size; }
+.hw-stage { position: relative; aspect-ratio: 16 / 10; border-radius: 20px; overflow: hidden; background: radial-gradient(60% 70% at 50% 40%, color-mix(in srgb, var(--sel) 10%, transparent), transparent 70%), color-mix(in srgb, var(--ink) 4%, transparent); box-shadow: inset 0 0 0 1px var(--line); }
+.hw-lines { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hw-lines line { stroke: color-mix(in srgb, var(--ink) 18%, transparent); stroke-width: 2; stroke-dasharray: 4 6; transition: stroke .4s ease; }
+.hw-lines line.on { stroke: var(--sel); stroke-width: 2.5; animation: hwDash 1s linear infinite; }
+@keyframes hwDash { to { stroke-dashoffset: -20; } }
+.hw-node { position: absolute; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 2px; width: 26%; text-align: center; opacity: .7; transition: opacity .4s ease, transform .4s ease; }
+.hw-node.on { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }
+.hw-ic { width: clamp(38px, 9vw, 58px); height: clamp(38px, 9vw, 58px); border-radius: 30%; display: grid; place-items: center; background: var(--c); color: #fff; box-shadow: 0 8px 20px -10px var(--c); }
+.hw-node.vercel .hw-ic { background: light-dark(#141416, #f2f2f4); color: light-dark(#fff, #141416); }
+.hw-node.on .hw-ic { box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 25%, transparent), 0 10px 24px -10px var(--c); }
+.hw-ic svg { width: 55%; height: 55%; }
+.hw-node b { font-size: clamp(11px, 2.2vw, 14px); line-height: 1.2; margin-top: 4px; color: var(--ink); }
+.hw-node small { font-size: clamp(10px, 1.9vw, 12px); line-height: 1.2; color: var(--muted); }
+.hw-packet { position: absolute; left: var(--tx); top: var(--ty); width: clamp(26px, 5.5vw, 34px); height: clamp(26px, 5.5vw, 34px); transform: translate(-50%, -50%); border-radius: 10px; display: grid; place-items: center; background: #fff; color: #141416; box-shadow: 0 6px 16px -6px rgba(0,0,0,.35), 0 0 0 2px var(--sel); animation: hwFly 1.6s cubic-bezier(.45,0,.2,1) .35s both; z-index: 2; }
+.hw-packet svg { width: 62%; height: 62%; }
+@keyframes hwFly { 0% { left: var(--fx); top: var(--fy); opacity: 0; transform: translate(-50%, -50%) scale(.6); } 15% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 85% { opacity: 1; } 100% { left: var(--tx); top: var(--ty); opacity: 0; transform: translate(-50%, -50%) scale(.7); } }
+.hw-badge { position: absolute; left: 15%; top: 74%; transform: translateX(-50%); padding: 4px 10px; border-radius: 99px; background: #1f9d55; color: #fff; font-size: clamp(10px, 2vw, 13px); font-weight: 600; white-space: nowrap; animation: hwPop .5s cubic-bezier(.3,1.5,.6,1) 1.6s both; }
+@keyframes hwPop { from { opacity: 0; transform: translateX(-50%) scale(.6); } to { opacity: 1; transform: translateX(-50%) scale(1); } }
+.hw figcaption { display: grid; gap: 8px; }
+.hw-cap { margin: 0 !important; min-height: 3.2em; font-weight: 500; color: var(--ink) !important; }
+.hw-n { font-family: var(--font-mono-ui), ui-monospace, monospace; font-size: 13px; color: var(--muted); }
+.hw-controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.hw-play { min-height: 40px; min-width: 76px; padding: 0 16px; border: 0; border-radius: 99px; background: var(--btn); color: var(--btnink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.hw-dots { display: flex; gap: 2px; }
+.hw-dots button { width: 32px; height: 32px; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer; border-radius: 50%; }
+.hw-dots i { width: 10px; height: 10px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 25%, transparent); transition: width .3s ease, background .3s ease; }
+.hw-dots button.on i { width: 22px; border-radius: 99px; background: var(--sel); }
+@container (max-width: 480px) { .hw-node small { display: none; } .hw-node { width: 30%; } }
+@media (prefers-reduced-motion: reduce) {
+  .hw-lines line.on { animation: none; }
+  .hw-packet { animation: none; opacity: 1; left: var(--mx); top: var(--my); }
+  .hw-badge { animation: none; }
+  .hw-node, .hw-dots i { transition: none; }
+}
+
 /* Account panel */
 .acct { position: fixed; z-index: 70; top: 84px; right: max(4vw, 16px); width: min(320px, calc(100% - 32px)); border-radius: 22px; padding: 16px; display: grid; gap: 14px; }
 .acct .who { display: grid; gap: 2px; }

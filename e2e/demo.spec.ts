@@ -212,6 +212,34 @@ test("the setup guide is a page on the site, and its contents links jump to the 
   await expect(page.getByRole("link", { name: /^changelog/ })).toHaveAttribute("href", /github\.com\/sahidmustakim\/mymappe\/blob\/main\/CHANGELOG\.md$/);
 });
 
+test("the guide's How it works animation plays, pauses, and can be stepped through", async ({ browser }) => {
+  const ctx = await browser.newContext({ reducedMotion: "no-preference" });
+  const page = await ctx.newPage();
+  await page.goto(new URL("/guide#1-how-it-works-in-one-minute", test.info().project.use.baseURL).href);
+  const fig = page.getByRole("figure", { name: /How Mappe works/ });
+  await expect(fig.getByRole("button", { name: "Pause" })).toBeVisible();
+  await expect(fig).toContainText("1/5", { timeout: 2000 });
+  await expect(fig).toContainText("2/5", { timeout: 6000 });
+  await fig.getByRole("button", { name: "Pause" }).click();
+  await expect(fig.getByRole("button", { name: "Play" })).toBeVisible();
+  await fig.getByRole("button", { name: /^Part 3:/ }).click();
+  await expect(fig).toContainText("straight into your own Google Drive");
+  await page.waitForTimeout(4600);
+  await expect(fig).toContainText("3/5");
+  await ctx.close();
+});
+
+test("with reduced motion, the How it works animation starts paused", async ({ browser }) => {
+  const ctx = await browser.newContext({ reducedMotion: "reduce" });
+  const page = await ctx.newPage();
+  await page.goto(new URL("/guide#1-how-it-works-in-one-minute", test.info().project.use.baseURL).href);
+  const fig = page.getByRole("figure", { name: /How Mappe works/ });
+  await expect(fig.getByRole("button", { name: "Play" })).toBeVisible();
+  await page.waitForTimeout(4600);
+  await expect(fig).toContainText("1/5");
+  await ctx.close();
+});
+
 test("the landing page explains Mappe, its card demo switches designs, and it links to sign-in and the guide", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Every letter,\s*in its folder\./);
