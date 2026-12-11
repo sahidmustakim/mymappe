@@ -53,12 +53,14 @@ const marked = new Marked({
 
 export default function Guide() {
   const md = fs.readFileSync(path.join(process.cwd(), "docs", "SETUP.md"), "utf8");
-  const html = marked.parse(md, { async: false });
-  const mark = '<h2 id="1-how-it-works-in-one-minute">';
-  const at = html.indexOf(mark);
-  const end = at < 0 ? -1 : html.indexOf("</h2>", at) + "</h2>".length;
-  const before = end > 0 ? html.slice(0, end) : html;
-  const after = end > 0 ? html.slice(end) : "";
+  // Short one-word cells (S-1, F-12, yes) stay on one line instead of breaking at the hyphen.
+  const html = marked.parse(md, { async: false }).replace(/<td>([^<\s]{1,6})<\/td>/g, '<td class="nw">$1</td>');
+  // The text diagram in "How it works" is drawn properly on the site: find it and put the animated one there.
+  const at = html.indexOf("<pre><code>", html.indexOf('id="1-how-it-works-in-one-minute"'));
+  const end = at < 0 ? -1 : html.indexOf("</pre>", at) + "</pre>".length;
+  const found = at >= 0 && html.slice(at, end).includes("Mappe website");
+  const before = found ? html.slice(0, at) : html;
+  const after = found ? html.slice(end) : "";
   return (
     <main className="doc guide wrap">
       <Link className="logo" href="/">
@@ -68,7 +70,7 @@ export default function Guide() {
       {/* The guide is Mappe's own file, read at build time; it holds no visitor input. */}
       <article className="glass">
         <div dangerouslySetInnerHTML={{ __html: before }} />
-        {/* The animated version of "How it works, in one minute", right under its heading. */}
+        {/* The drawn, animated version of the text diagram in "How it works, in one minute". */}
         {after && <HowItWorks />}
         {after && <div dangerouslySetInnerHTML={{ __html: after }} />}
       </article>

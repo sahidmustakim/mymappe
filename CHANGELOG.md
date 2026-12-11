@@ -6,6 +6,17 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
 
 ## [Unreleased]
 
+## [1.5.3] - 2026-12-11
+
+### Changed
+- **How it works is now a drawn, animated diagram** in place of the text diagram in that section of the guide. It shows all six parts as cards (you, your Mappe website on Vercel, Google sign-in, Google Drive, the Neon database and GitHub) on a clean grid. Each of the five parts lights up the line it uses. It now shows correctly that uploads go from your browser straight to Drive. On a phone it rearranges from top to bottom. The text diagram for people reading the guide on GitHub is redrawn to match.
+- **Landing page:** the folder's count goes from 12 to 13 files the moment the letter lands in it, with a small pop. With reduced motion it simply shows 13.
+
+### Fixed
+- **Guide tables:** short IDs such as S-1 no longer break across two lines, and long setting names wrap instead of making the page wider than a phone screen.
+- **Readable links in dark mode.** Text links on the guide, setup, privacy and terms pages were below the 4.5:1 contrast minimum on the see-through dark cards. They use a lighter blue in dark mode now (#aecbff), at least 5.2:1 everywhere. Light mode is unchanged.
+- The ✓ in the landing page's "Saved to Bank" message and the part counter under the guide's diagram are easier to read.
+
 ## [1.5.2] - 2026-12-11
 
 ### Added

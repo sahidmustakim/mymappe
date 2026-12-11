@@ -49,12 +49,16 @@ Mappe is made of four free services. Each does one job:
 Mappe can only see the files **it** puts in your Drive. It cannot see anything else in your Google account.
 
 ```
+           GitHub (your copy of the code)
+              │ updates
+              ▼
  You ──► your Mappe website (Vercel)
-            │            │
-            ▼            ▼
-        database      Google sign-in
-        (Neon)
- You ──► your Google Drive  (your actual files, in the "Mappe" folder)
+ │            │                 │
+ │            ▼                 ▼
+ │       Google sign-in    Neon database
+ │                         (folders, Profile)
+ ▼
+ Google Drive (your files, in the "Mappe" folder)
 ```
 
 **Two Google accounts or one?** The account you sign in with is the one whose Drive stores your files. Many people use a **separate free Gmail** just for Mappe, so its 15 GB are only for documents. Using your normal account works too.
