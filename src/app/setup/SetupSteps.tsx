@@ -12,7 +12,7 @@ export type SetupState = {
   allowed: number;
 };
 
-const GUIDE = "https://github.com/sahidmustakim/mymappe/blob/main/docs/SETUP.md";
+const GUIDE = "/guide";
 const VERCEL = "https://vercel.com/dashboard";
 const SCOPES =
   "openid, https://www.googleapis.com/auth/userinfo.email, https://www.googleapis.com/auth/userinfo.profile, https://www.googleapis.com/auth/drive.file";
@@ -606,7 +606,7 @@ export default function SetupSteps({ state }: { state: SetupState }) {
       </section>
 
       <p className="su-links">
-        Stuck? <a href={GUIDE} target="_blank" rel="noreferrer">Open the full guide</a> · <a href="/app">Try the demo</a>
+        Stuck? <a href={GUIDE} target="_blank" rel="noreferrer">Open the full guide<span className="sr-only"> (opens in a new tab)</span></a> · <a href="/app">Try the demo</a>
       </p>
     </main>
   );
