@@ -6,6 +6,13 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
 
 ## [Unreleased]
 
+## [1.4.3] - 2026-12-11
+
+### Fixed
+- **Readable small text in light mode, across the app.** The shared grey, blue, orange and red were below the 4.5:1 contrast minimum on Mappe's light backgrounds. They are darker now (grey #5f5f66, blue #2a5bd0, orange #a8391a, red #c42a20); dark mode keeps its colours. Step numbers on the setup page are brighter in dark mode.
+- **Setup page Copy buttons.** Screen readers now hear "… copied". If the browser blocks the clipboard, the page says so and selects the text to copy by hand, instead of doing nothing.
+- **Setup page only says "set up" when it is.** A copy with a wrongly formatted ENCRYPTION_KEY or a too-short AUTH_SECRET used to show "This Mappe is set up" and fail later; it now shows the key step with a warning for each.
+
 ## [1.4.2] - 2026-12-11
 
 ### Fixed
