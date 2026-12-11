@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 const CARDS = [
-  { name: "Documents", kicker: "Mappe · Residence", title: "Aufenthaltstitel", sub: "3 files · for the Ausländerbehörde", ends: "Ends in 6 days", bg: "#3d7bfa", ink: "#ffffff" },
+  { name: "Documents", kicker: "Mappe · Residence", title: "Aufenthaltstitel", sub: "3 files · for the Ausländerbehörde", ends: "Ends in 6 days", bg: "#2f63d6", ink: "#ffffff" },
   { name: "Travel", kicker: "ESS → LIS", title: "Lisbon trip", sub: "Tickets and bookings · 12 to 19 May", ends: "Ends 20 May", bg: "#f0a818", ink: "#141416" },
   { name: "Work", kicker: "Application", title: "Your Name", sub: "CV, certificates, references", ends: "Ends in 30 days", bg: "#ffffff", ink: "#141416" },
   { name: "Minimal", kicker: "Private link", title: "Payslips 2026", sub: "12 files", ends: "Ends tonight", bg: "#141416", ink: "#f2f2f4" },

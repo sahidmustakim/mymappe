@@ -48,7 +48,7 @@ export default function Landing() {
 
       <main>
         <section id="top" className="lp-hero">
-          <div className="lp-copy lp-rise">
+          <div className="lp-copy">
             <p className="lp-kicker">Your documents, in your own Drive</p>
             <h1>
               Every letter,

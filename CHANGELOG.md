@@ -6,6 +6,15 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-11
+
+### Fixed
+- **Landing page, after a UI/UX review.**
+  - Text on the blue share card is now easy to read (a deeper blue, no faded small text): it was below the 4.5:1 contrast minimum.
+  - Every link in the top bar and footer is at least 44 px tall to tap.
+  - The animations play three times and then rest on the "Saved to Bank" frame, instead of moving forever.
+  - The headline and intro text show at once; only the picture beside them fades in.
+
 ## [1.4.0] - 2026-12-11
 
 ### Added
