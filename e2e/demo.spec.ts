@@ -146,24 +146,46 @@ test.describe("with motion", () => {
   });
 });
 
-test("a fresh copy's setup page lists what is missing and makes two valid keys in the browser", async ({ page }) => {
+test("a fresh copy's setup page walks through one step at a time and makes two valid keys in the browser", async ({ page }) => {
   await page.goto("/setup");
   await expect(page.getByRole("heading", { name: "Finish setting up" })).toBeVisible();
-  await expect(page.getByText("Authorized redirect URI")).toBeVisible();
+  await expect(page.getByText("0 of 5 steps done")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Add the free database" })).toBeVisible();
+  await page.getByRole("button", { name: "Next: Connect Google sign-in →" }).click();
+  const title = page.getByRole("heading", { level: 2, name: "Connect Google sign-in" });
+  await expect(title).toBeFocused();
   const origin = new URL(page.url()).origin;
-  await expect(page.locator(".su-val code").nth(1)).toHaveText(`${origin}/api/auth/callback/google`);
+  await expect(page.locator(".su-val").filter({ hasText: "Authorized redirect URI" }).locator("code")).toHaveText(`${origin}/api/auth/callback/google`);
+  await page.getByRole("navigation", { name: "Setup steps" }).getByRole("button", { name: /Add two secret keys/ }).click();
   await page.getByRole("button", { name: "Make my two keys" }).click();
-  const keys = await page.locator(".su-val code").allInnerTexts();
-  const [auth, enc] = keys.slice(-2);
+  const auth = await page.locator(".su-val").filter({ hasText: "AUTH_SECRET" }).locator("code").innerText();
+  const enc = await page.locator(".su-val").filter({ hasText: "ENCRYPTION_KEY" }).locator("code").innerText();
   expect(auth).not.toBe(enc);
   for (const k of [auth, enc]) expect(Buffer.from(k, "base64")).toHaveLength(32);
   await page.goto("/signin");
   await expect(page.getByRole("link", { name: "Finish setting up" })).toHaveAttribute("href", "/setup");
 });
 
+test("setup ticks and the current step survive a reload, and a ticked-off step counts as done", async ({ page }) => {
+  await page.goto("/setup");
+  await page.getByRole("checkbox", { name: "Create the database in Vercel" }).check();
+  await page.getByRole("checkbox", { name: "Connect it to Mappe" }).check();
+  await expect(page.getByText("1 of 5 steps done")).toBeVisible();
+  await page.getByRole("button", { name: /^Next: Connect Google/ }).click();
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 2, name: "Connect Google sign-in" })).toBeVisible();
+  await expect(page.getByText("1 of 5 steps done")).toBeVisible();
+  await page.getByRole("navigation", { name: "Setup steps" }).getByRole("button", { name: /Add the free database.*done/ }).click();
+  await expect(page.getByRole("checkbox", { name: "Connect it to Mappe" })).toBeChecked();
+  await page.getByRole("navigation", { name: "Setup steps" }).getByRole("button", { name: /Say who may sign in/ }).click();
+  await page.getByLabel("Gmail address whose Drive will hold your files").fill("a@gmail.com,b@gmail.com");
+  await expect(page.locator(".su-val").filter({ hasText: "Value" }).locator("code")).toHaveText("a@gmail.com, b@gmail.com");
+});
+
 test("setup Copy buttons announce success, and select the text when the clipboard is blocked", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/setup");
+  await page.getByRole("button", { name: /^Next: Connect Google/ }).click();
   const row = page.locator(".su-val").filter({ hasText: "Authorized redirect URI" });
   await row.getByRole("button", { name: "Copy Authorized redirect URI" }).click();
   await expect(row.getByRole("status")).toHaveText("Authorized redirect URI copied");

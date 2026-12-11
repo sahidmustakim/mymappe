@@ -95,7 +95,7 @@ You now have your own copy at `github.com/YOUR-NAME/mymappe`. Nothing in it is p
 
 5. Open `https://YOUR-SITE/setup` in a new tab.
 
-This **setup page** is your checklist for the rest of the guide. It shows which steps are done, tells you exactly what to paste where, and makes your secret keys for you. Keep it open.
+This **setup page** walks you through the rest of the guide one step at a time. It has every click written out, Copy buttons for everything you paste, and a tick box for each part, and it makes your secret keys for you. Your ticks stay in your browser, so you can stop and come back. Keep it open: the links on it open Vercel and Google in a new tab.
 
 > **Choose a region (recommended).** In Vercel, open your project › **Settings** › **Functions** › **Function Region**, and pick the one closest to you (Frankfurt, `fra1`, for Germany). Click **Save**.
 
@@ -172,7 +172,7 @@ In the left menu, click **Audience** › **Publish app** › **Confirm**. It sho
 
 1. In the left menu, click **Clients** › **Create client**.
 2. **Application type:** Web application. **Name:** `Mappe web`.
-3. Under **Authorized JavaScript origins**, click **Add URI** and paste the first address from your **setup page** (step 2 there has Copy buttons).
+3. Under **Authorized JavaScript origins**, click **Add URI** and paste the first address from your **setup page** (step 2 there, under **Get your two Google codes**, has Copy buttons).
 4. Under **Authorized redirect URIs**, click **Add URI** and paste the second address from the setup page. It ends in `/api/auth/callback/google`.
 5. Click **Create**.
 6. A window shows a **Client ID** and a **Client secret**. **Copy both now**: Google shows the secret only once. (Lost it? Open the client, click **Add secret**, and disable the old one.)
