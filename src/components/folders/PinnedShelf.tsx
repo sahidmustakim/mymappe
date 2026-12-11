@@ -1,7 +1,7 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import { filesLabel, luminance, sortFolders, type Folder } from "@/lib/folders";
+import { filesLabel, tabInk, sortFolders, type Folder } from "@/lib/folders";
 import { applyOrder } from "@/lib/order";
 import { useArrange } from "@/lib/arrange";
 
@@ -31,7 +31,7 @@ export default function PinnedShelf({ folders, dropping, onOpen, onDragState, on
           aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
           type="button"
           className={`pf${dropping === f.id ? " drop" : ""}`}
-          style={{ "--c": f.color, "--tc": luminance(f.color) > 0.55 ? "rgba(0,0,0,.78)" : "#fff" } as CSSProperties}
+          style={{ "--c": f.color, "--tc": tabInk(f.color) } as CSSProperties}
           aria-label={`${f.name}, ${filesLabel(f.files)}`}
           onClick={() => onOpen(f.id)}
           onDragOver={(e) => {
