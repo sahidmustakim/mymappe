@@ -23,8 +23,7 @@ Mappe is a free, open-source personal document vault. Snap or upload a letter, g
 | 3 | PDF reading screen with outlined finds and Find in text; a scan attached in a Profile form fills it | Done (v0.9.1) |
 | 3 | Card designs: Documents, Work, Photos, Travel, Personal and Minimal, any colour, a cover photo from the folder, and a visitor page that follows the design | Done (v1.2.0) |
 | 4 | Ask Mappe: an AI team (Gemini and Groq free tiers) that searches, reads and explains your documents, with sources, masked numbers and reminders that wait for your tap | Done (v1.0.0) |
-| 5 | Self-hosting guide for non-technical people, and a setup checklist page that makes the secret keys | Done (v1.4.0) |
-| 5 | Animated landing page | Planned |
+| 5 | Animated landing page, a self-hosting guide for non-technical people, and a setup checklist page that makes the secret keys | Done (v1.4.0) |
 
 ## Where your data lives
 

@@ -160,3 +160,16 @@ test("a fresh copy's setup page lists what is missing and makes two valid keys i
   await page.goto("/signin");
   await expect(page.getByRole("link", { name: "Finish setting up" })).toHaveAttribute("href", "/setup");
 });
+
+test("the landing page explains Mappe, its card demo switches designs, and it links to sign-in and the guide", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Every letter,\s*in its folder\./);
+  await expect(page.getByRole("link", { name: "Sign in with Google" })).toHaveAttribute("href", "/signin");
+  await expect(page.getByRole("link", { name: "Read the setup guide" })).toHaveAttribute("href", /docs\/SETUP\.md$/);
+  const travel = page.getByRole("group", { name: "Card design" }).getByRole("button", { name: "Travel" });
+  await travel.click();
+  await expect(travel).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("img", { name: /Travel share card: Lisbon trip/ })).toBeVisible();
+  await page.getByRole("link", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/signin$/);
+});
