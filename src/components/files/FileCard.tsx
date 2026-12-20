@@ -1,12 +1,29 @@
 "use client";
 
-import { useRef, useState, type PointerEvent } from "react";
+import { Fragment, useRef, useState, type PointerEvent } from "react";
 import type { FileItem } from "@/lib/folders";
 import { fileDate, fileKind, formatBytes } from "@/lib/uploads";
 import { MoreIcon } from "@/components/icons";
 import type { ArrangeItem } from "@/lib/arrange";
 
 export { fileDate } from "@/lib/uploads";
+
+/** Long names break at _ - . so "Mustakim_BSc_Degree_Certificate" shows its last words too. */
+function Breakable({ name }: { name: string }) {
+  const parts = name.split(/(?<=[_\-.])/);
+  return (
+    <>
+      {parts.map((x, i) => (
+        <Fragment key={i}>
+          {x}
+          {i < parts.length - 1 && <wbr />}
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
+const BADGE: Partial<Record<ReturnType<typeof fileKind>, string>> = { pdf: "PDF", image: "IMG", video: "VIDEO", audio: "AUDIO" };
 
 /** File type badge shown when there is no preview: the extension on a page, coloured by kind. */
 export function FileGlyph({ mime, name }: { mime: string; name: string }) {
@@ -39,6 +56,9 @@ type Props = {
 /** A document card: a page-shaped preview, its name, size and date. Tap opens it; long-press or right-click for more. */
 export default function FileCard({ file: f, thumb, onOpen, onMenu, selecting, checked, onToggle, detail, arrange }: Props) {
   const [broken, setBroken] = useState(false);
+  /** Landscape pages (most certificates) are shown whole instead of cropped. */
+  const [wide, setWide] = useState(false);
+  const kind = fileKind(f.mime);
   const press = useRef<{ x: number; y: number; timer: number } | null>(null);
   const longPressed = useRef(false);
   const clear = () => {
@@ -103,13 +123,27 @@ export default function FileCard({ file: f, thumb, onOpen, onMenu, selecting, ch
       onPointerUp={clear}
       onPointerCancel={clear}
     >
-      <div className="thumb">
+      <div className={`thumb${wide ? " wide" : ""}`}>
         {thumb && !broken ? (
           // Previews come from this site (or a local blob in demo mode), so next/image adds nothing here.
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={thumb} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setBroken(true)} />
+          <img
+            src={thumb}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            draggable={false}
+            onError={() => setBroken(true)}
+            onLoad={(e) => setWide(e.currentTarget.naturalWidth > e.currentTarget.naturalHeight * 1.1)}
+          />
         ) : (
           <FileGlyph mime={f.mime} name={f.name} />
+        )}
+        {thumb && !broken && BADGE[kind] && <span className={`tbadge ${kind}`}>{BADGE[kind]}</span>}
+        {kind === "video" && (
+          <span className="tplay" aria-hidden>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z" /></svg>
+          </span>
         )}
       </div>
       <span className="chk" aria-hidden>
@@ -118,7 +152,9 @@ export default function FileCard({ file: f, thumb, onOpen, onMenu, selecting, ch
         </svg>
       </span>
       <div className="fmeta">
-        <b title={f.name}>{f.name}</b>
+        <b title={f.name}>
+          <Breakable name={f.name} />
+        </b>
         <span className="mono">{detail ?? `${formatBytes(f.size)} · ${fileDate(f.createdAt)}`}</span>
       </div>
       {!selecting && (
