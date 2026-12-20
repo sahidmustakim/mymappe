@@ -5,12 +5,14 @@ export type InvFolder = { id: string; name: string; color: string; parentId: str
 export type InvFile = FileItem & { folderId: string };
 export type Inventory = { folders: InvFolder[]; files: InvFile[] };
 
-export type Kind = "pdf" | "image" | "doc" | "other";
-export const KIND_LABEL: Record<Kind, string> = { pdf: "PDFs", image: "Images", doc: "Documents", other: "Other" };
+export type Kind = "pdf" | "image" | "video" | "doc" | "other";
+export const KIND_LABEL: Record<Kind, string> = { pdf: "PDFs", image: "Images", video: "Videos", doc: "Documents", other: "Other" };
 
 export function kindOf(mime: string, name = ""): Kind {
   if (mime === "application/pdf" || /\.pdf$/i.test(name)) return "pdf";
   if (mime.startsWith("image/")) return "image";
+  // The extension too: phones sometimes send videos with no type, and Drive keeps that.
+  if (mime.startsWith("video/") || /\.(mp4|m4v|mov|webm|mkv|avi|3gp|hevc)$/i.test(name)) return "video";
   if (/word|officedocument|opendocument|text\/|rtf|spreadsheet|presentation|excel|powerpoint/.test(mime)) return "doc";
   return "other";
 }
@@ -79,7 +81,7 @@ export function computeStats(inv: Inventory): Stats {
   const where: FileWhere[] = inv.files.map((x) => ({ ...x, path: paths.get(x.folderId) ?? "", kind: kindOf(x.mime, x.name) }));
   const bytes = where.reduce((a, x) => a + x.size, 0);
 
-  const kinds = (["pdf", "image", "doc", "other"] as Kind[])
+  const kinds = (["pdf", "image", "video", "doc", "other"] as Kind[])
     .map((kind) => {
       const of = where.filter((x) => x.kind === kind);
       return { kind, files: of.length, bytes: of.reduce((a, x) => a + x.size, 0) };

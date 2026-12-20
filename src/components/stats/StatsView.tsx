@@ -6,7 +6,8 @@ import { KIND_LABEL, computeStats, type FileWhere, type FolderSize, type Invento
 import { fileDate, formatBytes } from "@/lib/uploads";
 import { ChevronLeftIcon, DownloadIcon } from "@/components/icons";
 
-const KIND_COLOR: Record<Kind, string> = { pdf: "#FF5E3A", image: "#3D7BFA", doc: "#4CC764", other: "#A3925A" };
+const BADGE: Record<Kind, string> = { pdf: "PDF", image: "IMG", video: "VID", doc: "DOC", other: "FILE" };
+const KIND_COLOR: Record<Kind, string> = { pdf: "#FF5E3A", image: "#3D7BFA", video: "#8B6CF6", doc: "#4CC764", other: "#A3925A" };
 
 type Props = {
   inv: Inventory | null;
@@ -66,7 +67,7 @@ export default function StatsView({ inv, usage, zipping, onBack, onOpenFolder, o
       <button type="button" className="st-file" onClick={() => onOpenFile(f)}>
         {i !== undefined && <span className="st-rank mono">{i + 1}</span>}
         <span className="st-kind" style={{ background: KIND_COLOR[f.kind] }} aria-hidden>
-          {f.kind === "pdf" ? "PDF" : f.kind === "image" ? "IMG" : f.kind === "doc" ? "DOC" : "FILE"}
+          {BADGE[f.kind]}
         </span>
         <span className="st-name">
           <b>{f.name}</b>
