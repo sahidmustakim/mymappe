@@ -9,6 +9,8 @@ export type Folder = {
   createdAt: number;
   /** The folder this one sits in. Missing or null for folders on the home screen. */
   parentId?: string | null;
+  /** Bytes of every file anywhere inside it. Missing from older servers. */
+  bytes?: number;
 };
 
 /** A document stored in a folder. The Drive id never reaches the browser. */
@@ -49,7 +51,25 @@ export type FolderContents = {
 };
 
 export type FolderFilter = "all" | "starred" | "important";
-export type FolderSort = "az" | "newest" | "mine";
+/** "mine" is your own order, set by dragging. */
+export type FolderSort = "mine" | "az" | "za" | "newest" | "oldest" | "largest" | "most";
+export type FileSort = "mine" | "newest" | "oldest" | "az" | "za" | "largest" | "smallest" | "type";
+
+export const SORT_LABEL: Record<FolderSort | FileSort, string> = {
+  mine: "Your order",
+  az: "A to Z",
+  za: "Z to A",
+  newest: "Newest",
+  oldest: "Oldest",
+  largest: "Largest",
+  smallest: "Smallest",
+  most: "Most files",
+  type: "Type",
+};
+export const FOLDER_SORTS: FolderSort[] = ["az", "za", "newest", "oldest", "largest", "most", "mine"];
+export const FILE_SORTS: FileSort[] = ["newest", "oldest", "az", "za", "largest", "smallest", "type", "mine"];
+export const isFolderSort = (v: unknown): v is FolderSort => FOLDER_SORTS.includes(v as FolderSort);
+export const isFileSort = (v: unknown): v is FileSort => FILE_SORTS.includes(v as FileSort);
 
 export const FOLDER_COLORS: ReadonlyArray<{ name: string; hex: string }> = [
   { name: "Blue", hex: "#3D7BFA" },
@@ -107,9 +127,44 @@ const collator = new Intl.Collator("de", { sensitivity: "base" });
 /** "mine" keeps the list as given: your own order is applied before. */
 export function sortFolders(list: Folder[], sort: FolderSort) {
   if (sort === "mine") return [...list];
-  return [...list].sort(
-    sort === "az" ? (a, b) => collator.compare(a.name, b.name) : (a, b) => b.createdAt - a.createdAt,
-  );
+  const name = (a: Folder, b: Folder) => collator.compare(a.name, b.name);
+  const by: Record<Exclude<FolderSort, "mine">, (a: Folder, b: Folder) => number> = {
+    az: name,
+    za: (a, b) => name(b, a),
+    newest: (a, b) => b.createdAt - a.createdAt,
+    oldest: (a, b) => a.createdAt - b.createdAt,
+    largest: (a, b) => (b.bytes ?? 0) - (a.bytes ?? 0) || name(a, b),
+    most: (a, b) => b.files - a.files || name(a, b),
+  };
+  return [...list].sort(by[sort]);
+}
+
+/** Subfolders inside an open folder follow the files' sort, as near as a folder can. */
+export const folderSortFor = (s: FileSort): FolderSort => (s === "smallest" || s === "type" ? "az" : s);
+
+const KIND_ORDER = ["application/pdf", "image/", "video/"];
+const kindRank = (f: FileItem) => {
+  const i = KIND_ORDER.findIndex((k) => f.mime.startsWith(k));
+  return i < 0 ? KIND_ORDER.length : i;
+};
+
+/** "mine" keeps the list as given: your own order is applied before. */
+export function sortFiles(list: FileItem[], sort: FileSort) {
+  if (sort === "mine") return [...list];
+  const name = (a: FileItem, b: FileItem) => collator.compare(a.name, b.name);
+  // Files saved in the same moment (one upload) keep the order they arrived in, newest first.
+  const at = new Map(list.map((f, i) => [f.id, i]));
+  const arrived = (a: FileItem, b: FileItem) => at.get(a.id)! - at.get(b.id)!;
+  const by: Record<Exclude<FileSort, "mine">, (a: FileItem, b: FileItem) => number> = {
+    newest: (a, b) => b.createdAt - a.createdAt || arrived(a, b),
+    oldest: (a, b) => a.createdAt - b.createdAt || arrived(b, a),
+    az: name,
+    za: (a, b) => name(b, a),
+    largest: (a, b) => b.size - a.size || name(a, b),
+    smallest: (a, b) => a.size - b.size || name(a, b),
+    type: (a, b) => kindRank(a) - kindRank(b) || name(a, b),
+  };
+  return [...list].sort(by[sort]);
 }
 
 export function visibleFolders(list: Folder[], filter: FolderFilter, query: string, sort: FolderSort) {

@@ -19,6 +19,7 @@ type Row = {
   deleted_at: string | null;
   parent_id: string | null;
   files: number | string;
+  bytes?: number | string | null;
 };
 
 type FileRow = {
@@ -37,6 +38,7 @@ const toFolder = (r: Row): Folder => ({
   name: r.name,
   color: r.color,
   files: Number(r.files) || 0,
+  bytes: Number(r.bytes) || 0,
   starred: r.starred,
   important: r.important,
   pinned: r.pinned,
@@ -71,10 +73,10 @@ async function childRows(userId: string, parent: string | null): Promise<Row[]> 
       union all
       select c.id, t.top from folders c join tree t on c.parent_id = t.id where c.deleted_at is null
     )
-    select f.*, coalesce(n.files, 0) as files
+    select f.*, coalesce(n.files, 0) as files, coalesce(n.bytes, 0) as bytes
     from folders f
     left join (
-      select tree.top, count(x.id) as files from tree
+      select tree.top, count(x.id) as files, sum(x.size) as bytes from tree
       join files x on x.folder_id = tree.id and x.deleted_at is null
       group by tree.top
     ) n on n.top = f.id
@@ -114,7 +116,9 @@ async function findRow(userId: string, id: string): Promise<Row | null> {
       union all
       select c.id from folders c join tree t on c.parent_id = t.id where c.deleted_at is null
     )
-    select f.*, (select count(*) from files x where x.folder_id in (select id from tree) and x.deleted_at is null) as files
+    select f.*,
+      (select count(*) from files x where x.folder_id in (select id from tree) and x.deleted_at is null) as files,
+      (select coalesce(sum(x.size), 0) from files x where x.folder_id in (select id from tree) and x.deleted_at is null) as bytes
     from folders f where f.id = ${id} and f.user_id = ${userId}`) as Row[];
   return r ?? null;
 }

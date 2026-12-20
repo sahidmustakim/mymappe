@@ -6,6 +6,19 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-21
+
+### Added
+- **Sort inside folders.** A Sort button in every folder opens a menu: Newest, Oldest, A to Z, Z to A, Largest, Smallest, Type (PDFs, then images, then videos, then the rest) or Your order. Subfolders follow along as near as a folder can.
+- **More ways to sort Home:** Z to A, Oldest, Largest (everything inside a folder, subfolders included) and Most files, next to A to Z, Newest and Your order.
+- **Your choices are remembered** on each device, after a reload too.
+
+### Changed
+- **Sort is now a menu** with a tick next to the current choice, in place of a button that went through the orders one tap at a time.
+- **Dragging a file or folder** switches to Your order and keeps everything else where it was on screen.
+- **On phones**, Download and New folder in an open folder are icon buttons, so Select and Sort keep their words.
+- Folders now report their total size, which is what Largest uses.
+
 ## [1.6.1] - 2026-12-20
 
 ### Changed
