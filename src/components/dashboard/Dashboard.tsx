@@ -34,7 +34,9 @@ import SelectBar from "@/components/files/SelectBar";
 import TrashView from "@/components/files/TrashView";
 import StatsView from "@/components/stats/StatsView";
 import { downloadFolder } from "@/lib/folder-download";
-import type { Inventory } from "@/lib/inventory";
+import { kindOf, type Inventory, type Kind } from "@/lib/inventory";
+import Peek from "@/components/files/Peek";
+import type { FolderPeek } from "@/components/folders/FolderTile";
 import { captureFlip, emptyAll, flyToBin, popOut, shred } from "@/lib/motion";
 import FolderIcon from "@/components/folders/FolderIcon";
 import FolderTile from "@/components/folders/FolderTile";
@@ -105,6 +107,14 @@ function sortItems<K extends FolderSort | FileSort>(keys: K[], current: K, pick:
   }
   return items;
 }
+
+const KIND_WORD: Record<Kind, [string, string]> = {
+  pdf: ["PDF", "PDFs"],
+  image: ["photo", "photos"],
+  video: ["video", "videos"],
+  doc: ["document", "documents"],
+  other: ["other file", "other files"],
+};
 
 export type DashboardUser = { name: string; email: string; picture: string | null };
 
@@ -184,6 +194,8 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
   const [inv, setInv] = useState<Inventory | null>(null);
   /** The folder being downloaded as a ZIP. */
   const [zipping, setZipping] = useState<string | null>(null);
+  /** The file being held to look at. */
+  const [peek, setPeek] = useState<FileItem | null>(null);
   const [profilePage, setProfilePage] = useState<ProfilePage>(null);
   const [items, setItems] = useState<ProfileItem[] | null>(null);
   const today = useToday();
@@ -233,6 +245,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
       ?.list()
       .then((loaded) => {
         setFolders(loaded);
+        store.inventory().then(setInv, () => {});
         const h = new Date().getHours();
         const first = user?.name.split(" ")[0];
         const g = h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
@@ -347,7 +360,6 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
     (push = true) => {
       go(null, false);
       setStatsOpen(true);
-      setInv(null);
       if (push) window.history.pushState(null, "", "/app?view=stats");
       store?.inventory().then(setInv, () => setInv({ folders: [], files: [] }));
     },
@@ -425,6 +437,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
     const id = openRef.current;
     const [home, v] = await Promise.all([store.list(), id ? store.open(id).catch(() => null) : null]);
     setFolders(home);
+    store.inventory().then(setInv, () => {});
     if (v && v.folder.id === openRef.current) setView(v);
   }, [store]);
 
@@ -504,6 +517,37 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
       },
     [view, orders, fileSort],
   );
+
+  /** For each folder: previews of what is inside (subfolders too) and a line such as "5 photos · 2 PDFs". */
+  const peeks = useMemo(() => {
+    const out = new Map<string, FolderPeek>();
+    if (!inv || !store) return out;
+    const parent = new Map(inv.folders.map((f) => [f.id, f.parentId]));
+    const inside = new Map<string, Inventory["files"]>();
+    for (const file of inv.files) {
+      for (let id: string | null | undefined = file.folderId, n = 0; id && n < 20; id = parent.get(id), n++) {
+        const l = inside.get(id);
+        if (l) l.push(file);
+        else inside.set(id, [file]);
+      }
+    }
+    for (const [id, list] of inside) {
+      const newest = [...list].sort((a, b) => b.createdAt - a.createdAt);
+      const thumbs = newest.map((x) => store.thumbUrl(x)).filter((u): u is string => !!u).slice(0, 3);
+      const count = new Map<Kind, number>();
+      for (const x of list) {
+        const k = kindOf(x.mime, x.name);
+        count.set(k, (count.get(k) ?? 0) + 1);
+      }
+      const summary = [...count.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 3)
+        .map(([k, n]) => `${n} ${KIND_WORD[k][n === 1 ? 0 : 1]}`)
+        .join(" · ");
+      out.set(id, { thumbs, summary });
+    }
+    return out;
+  }, [inv, store]);
 
   // Opens a search result once its folder is on screen.
   useEffect(() => {
@@ -1223,10 +1267,9 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
     ids: files.map((f) => f.id),
     layout: "grid",
     disabled: selecting,
-    onHold: (id, x, y) => {
-      const f = files.find((x) => x.id === id);
-      if (f) setCtx({ x, y, label: `${f.name} actions`, items: fileItems(f, false) });
-    },
+    // Hold a file to look at it; letting go closes it. The menu stays on ••• and right-click.
+    onPeek: (id) => setPeek(files.find((x) => x.id === id) ?? null),
+    onPeekEnd: () => setPeek(null),
     onArrange: (ids) => {
       if (!openId) return;
       arrangeList(`files:${openId}`, ids);
@@ -1263,6 +1306,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
           onCancelRename={() => setEditing(null)}
           onDragState={setDropping}
           onDropData={dropData}
+          peek={peeks.get(f.id)}
         />
       ))}
     </>
@@ -1829,6 +1873,8 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
           onClose={() => setMenu(null)}
         />
       )}
+
+      <Peek store={store} file={peek} />
 
       {viewer !== null && store && files[viewer] && (
         <FileViewer

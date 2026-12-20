@@ -6,6 +6,17 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-21
+
+### Added
+- Hold a file to look at it. Photos show full size, videos play muted, PDFs show a sharp first page, and other files show their name, size and date. Let go and it closes. The file menu is still on ••• and right-click.
+- Folder tiles show what is inside: up to three previews peek out of the folder, with a line such as "3 photos · 1 PDF · 328 KB". Files in subfolders count too.
+- File cards carry a small PDF, IMG or VIDEO badge, and videos show a play mark.
+
+### Changed
+- Landscape pages, like most certificates, now show whole on their card instead of cropped.
+- Long file names wrap to two lines and break at _ - and . so the end of the name stays readable.
+
 ## [1.7.0] - 2026-12-21
 
 ### Added

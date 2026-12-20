@@ -10,6 +10,12 @@ type Options = {
   onArrange: (ids: string[]) => void;
   /** A touch hold that ends without moving (the old long press), for a menu. */
   onHold?: (id: string, x: number, y: number) => void;
+  /**
+   * Hold to look: called once a press has been held still (touch or mouse), and onPeekEnd when it lets go
+   * or starts to move. Takes the place of onHold.
+   */
+  onPeek?: (id: string) => void;
+  onPeekEnd?: () => void;
   disabled?: boolean;
   /** "grid" moves with all four arrows; "list" with up and down. */
   layout?: "list" | "grid";
@@ -25,10 +31,20 @@ export type ArrangeItem = {
   onKeyDown: (e: KeyboardEvent) => void;
 };
 
-type Press = { id: string; x: number; y: number; touch: boolean; held: boolean; timer: number; pointer: number };
+type Press = { id: string; x: number; y: number; touch: boolean; held: boolean; timer: number; pointer: number; peeking?: boolean };
 type Drag = { id: string; grabX: number; grabY: number; start: DOMRect; tx: number; ty: number; x: number; y: number };
 
 const HOLD_MS = 420;
+
+/** The click that ends a drag or a held look must not open the item. */
+function swallowClick() {
+  const stop = (e: MouseEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
+  };
+  window.addEventListener("click", stop, { capture: true, once: true });
+  window.setTimeout(() => window.removeEventListener("click", stop, { capture: true }), 0);
+}
 const SKIP = "button,input,textarea,select,a,[contenteditable=true],[data-no-arrange]";
 
 /**
@@ -36,16 +52,16 @@ const SKIP = "button,input,textarea,select,a,[contenteditable=true],[data-no-arr
  * Mouse: grab an item and move it. Touch: hold, then move (a hold without moving calls onHold).
  * Keyboard: Alt with the arrow keys moves the focused item.
  */
-export function useArrange({ ids, onArrange, onHold, disabled, layout = "list", skip = SKIP }: Options) {
+export function useArrange({ ids, onArrange, onHold, onPeek, onPeekEnd, disabled, layout = "list", skip = SKIP }: Options) {
   const els = useRef(new Map<string, HTMLElement>());
   const press = useRef<Press | null>(null);
   const drag = useRef<Drag | null>(null);
   const [preview, setPreview] = useState<string[] | null>(null);
   const [lifted, setLifted] = useState<string | null>(null);
-  const live = useRef({ ids, onArrange, onHold });
+  const live = useRef({ ids, onArrange, onHold, onPeek, onPeekEnd });
   const previewRef = useRef<string[] | null>(null);
   useLayoutEffect(() => {
-    live.current = { ids, onArrange, onHold };
+    live.current = { ids, onArrange, onHold, onPeek, onPeekEnd };
     previewRef.current = preview;
   });
 
@@ -69,6 +85,10 @@ export function useArrange({ ids, onArrange, onHold, disabled, layout = "list", 
       const p = press.current;
       if (p) window.clearTimeout(p.timer);
       press.current = null;
+      if (p?.peeking) {
+        live.current.onPeekEnd?.();
+        swallowClick();
+      }
       const d = drag.current;
       drag.current = null;
       if (d) {
@@ -81,12 +101,7 @@ export function useArrange({ ids, onArrange, onHold, disabled, layout = "list", 
         const next = previewRef.current;
         if (commit && next && next.join() !== live.current.ids.join()) live.current.onArrange(next);
         // The click that ends a drag must not open the item.
-        const stop = (e: MouseEvent) => {
-          e.stopPropagation();
-          e.preventDefault();
-        };
-        window.addEventListener("click", stop, { capture: true, once: true });
-        window.setTimeout(() => window.removeEventListener("click", stop, { capture: true }), 0);
+        swallowClick();
       }
       previewRef.current = null;
       setPreview(null);
@@ -100,6 +115,10 @@ export function useArrange({ ids, onArrange, onHold, disabled, layout = "list", 
       const p = press.current;
       const el = p && els.current.get(p.id);
       if (!p || !el) return;
+      if (p.peeking) {
+        p.peeking = false;
+        live.current.onPeekEnd?.();
+      }
       const r = el.getBoundingClientRect();
       drag.current = { id: p.id, grabX: p.x - r.left, grabY: p.y - r.top, start: r, tx: 0, ty: 0, x, y };
       el.classList.add("arr-lift");
@@ -166,6 +185,7 @@ export function useArrange({ ids, onArrange, onHold, disabled, layout = "list", 
     const up = (e: globalThis.PointerEvent) => {
       const p = press.current;
       if (!p || e.pointerId !== p.pointer) return;
+      if (!drag.current && p.peeking) return end(false);
       if (!drag.current && p.touch && p.held) {
         const { id, x, y } = p;
         end(false);
@@ -206,10 +226,14 @@ export function useArrange({ ids, onArrange, onHold, disabled, layout = "list", 
       if (disabled || e.button !== 0 || press.current || (e.target as HTMLElement).closest(skip)) return;
       const touch = e.pointerType !== "mouse";
       const p: Press = { id, x: e.clientX, y: e.clientY, touch, held: false, pointer: e.pointerId, timer: 0 };
-      if (touch)
+      if (touch || live.current.onPeek)
         p.timer = window.setTimeout(() => {
-          if (press.current !== p) return;
+          if (press.current !== p || drag.current) return;
           p.held = true;
+          if (live.current.onPeek) {
+            p.peeking = true;
+            live.current.onPeek(id);
+          }
           els.current.get(id)?.classList.add("arr-held");
           window.setTimeout(() => els.current.get(id)?.classList.remove("arr-held"), 260);
           if ((navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive) navigator.vibrate?.(10);

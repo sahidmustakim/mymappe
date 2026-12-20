@@ -123,8 +123,8 @@ export function createDriveStore(): FolderStore {
     fileUrl(file, download) {
       return `/api/files/${file.id}/content${download ? "?download=1" : ""}`;
     },
-    thumbUrl(file) {
-      return `/api/files/${file.id}/thumb`;
+    thumbUrl(file, large) {
+      return `/api/files/${file.id}/thumb${large ? "?s=1200" : ""}`;
     },
     driveUrl(file) {
       return `/api/files/${file.id}/drive`;

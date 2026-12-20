@@ -41,7 +41,8 @@ export interface FolderStore {
   inventory(): Promise<Inventory>;
   /** Address to show or download the file. */
   fileUrl(file: FileItem, download?: boolean): string;
-  thumbUrl(file: FileItem): string | null;
+  /** large: a bigger preview, for holding a file to look at it. */
+  thumbUrl(file: FileItem, large?: boolean): string | null;
   /** Address that opens the file in Google Drive, if it lives there. */
   driveUrl(file: FileItem): string | null;
   /** Deleted files and folders, newest first. */

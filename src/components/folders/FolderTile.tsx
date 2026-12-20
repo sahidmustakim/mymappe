@@ -2,6 +2,7 @@
 
 import { useRef, type CSSProperties, type DragEvent, type PointerEvent } from "react";
 import { filesLabel, type Folder } from "@/lib/folders";
+import { formatBytes } from "@/lib/uploads";
 import { MoreIcon, StarIcon } from "@/components/icons";
 import FolderIcon from "./FolderIcon";
 import NameField from "./NameField";
@@ -23,7 +24,11 @@ type Props = {
   showStar?: boolean;
   /** Drag to arrange. A touch hold without moving then opens the menu. */
   arrange?: ArrangeItem;
+  /** What is inside: previews and a line such as "5 photos · 2 PDFs". */
+  peek?: FolderPeek;
 };
+
+export type FolderPeek = { thumbs: string[]; summary: string };
 
 const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer.types).includes("Files");
 
@@ -100,7 +105,7 @@ export default function FolderTile(p: Props) {
         p.onDropData(f.id, e.dataTransfer);
       }}
     >
-      <FolderIcon color={f.color} />
+      <FolderIcon color={f.color} papers={p.peek?.thumbs} />
       <div className="tact">
         {p.showStar !== false && (
         <button
@@ -137,15 +142,18 @@ export default function FolderTile(p: Props) {
         <h3>{f.name}</h3>
       )}
       <p className="mono">
-        {f.important && <i className="dot" />}
-        {filesLabel(f.files)}
-        {f.important && (
-          <>
-            {" · "}
-            <span className="impt">Important</span>
-          </>
-        )}
+        <span>
+          {f.important && <i className="dot" />}
+          {filesLabel(f.files)}
+        </span>
+        {f.important && <span className="impt">Important</span>}
       </p>
+      {!!p.peek?.summary && (
+        <p className="tsum">
+          {p.peek.summary}
+          {f.bytes ? ` · ${formatBytes(f.bytes)}` : ""}
+        </p>
+      )}
     </article>
   );
 }
