@@ -1,5 +1,6 @@
 import "server-only";
 import { MAX_NAME, STARTER_FOLDERS, TRASH_DAYS, isHexColor, type Crumb, type FileItem, type Folder, type FolderContents, type TrashItem } from "@/lib/folders";
+import type { Inventory } from "@/lib/inventory";
 import { db } from "./db";
 import { createFolder, deleteForever, ensureRoot, getFile, updateFile } from "./google";
 
@@ -322,13 +323,30 @@ export async function setFileTrashed(userId: string, id: string, trashed: boolea
   return toFile(u);
 }
 
+/* Stats and folder downloads */
+
+/** Every live folder and file, flat. One read for the Stats page and for zipping a folder. */
+export async function inventory(userId: string): Promise<Inventory> {
+  const sql = await db();
+  const map = await allFolders(userId);
+  const live = [...map.values()].filter((f) => !inDeleted(map, f.id));
+  const ids = new Set(live.map((f) => f.id));
+  const rows = (await sql`
+    select id, folder_id, drive_id, name, mime, size, created_at, deleted_at from files
+    where user_id = ${userId} and deleted_at is null`) as FileRow[];
+  return {
+    folders: live.map((f) => ({ id: f.id, name: f.name, color: f.color, parentId: f.parent_id, createdAt: new Date(f.created_at).getTime() })),
+    files: rows.filter((r) => ids.has(r.folder_id)).map((r) => ({ ...toFile(r), folderId: r.folder_id })),
+  };
+}
+
 /* Trash */
 
-type Lite = { id: string; name: string; color: string; parent_id: string | null; deleted_at: string | null; drive_id: string | null };
+type Lite = { id: string; name: string; color: string; parent_id: string | null; deleted_at: string | null; drive_id: string | null; created_at: string };
 
 async function allFolders(userId: string): Promise<Map<string, Lite>> {
   const sql = await db();
-  const rows = (await sql`select id, name, color, parent_id, deleted_at, drive_id from folders where user_id = ${userId}`) as Lite[];
+  const rows = (await sql`select id, name, color, parent_id, deleted_at, drive_id, created_at from folders where user_id = ${userId}`) as Lite[];
   return new Map(rows.map((r) => [r.id, r]));
 }
 

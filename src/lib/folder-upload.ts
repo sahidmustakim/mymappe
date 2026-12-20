@@ -65,7 +65,8 @@ export async function fromDrop(dt: DataTransfer): Promise<PickedFile[] | null> {
   return out;
 }
 
-export type TreeResult = { saved: number; failed: number; skipped: number; folders: number; top: Folder[]; note?: string };
+/** dupes: files the folder already had, left out. */
+export type TreeResult = { saved: number; failed: number; skipped: number; dupes: number; folders: number; top: Folder[]; note?: string };
 
 /**
  * Recreates the picked folders inside `parentId` (null: the home screen) and uploads each file into
@@ -111,6 +112,7 @@ export async function uploadTree(
   };
 
   let saved = 0;
+  let dupes = 0;
   let failed = 0;
   let done = 0;
   for (const [k, group] of groups) {
@@ -135,7 +137,8 @@ export async function uploadTree(
     });
     saved += r.saved;
     failed += r.failed;
+    dupes += r.skipped ?? 0;
     done += group.length;
   }
-  return { saved, failed, skipped, folders, top: [...top.values()] };
+  return { saved, failed, skipped, dupes, folders, top: [...top.values()] };
 }

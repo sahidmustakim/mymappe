@@ -6,6 +6,8 @@ import type { ProfileItem } from "@/lib/profile";
 import type { FileNote, FoundFile } from "@/lib/smart/notes";
 import type { Orders } from "@/lib/order";
 import type { AskEvent, AskStatus, Explanation, Reminder } from "@/lib/ask/types";
+import type { Inventory } from "@/lib/inventory";
+import { dropDuplicates } from "@/lib/dedupe";
 import type { FolderStore, UploadResult } from "./types";
 
 export class StoreError extends Error {}
@@ -57,6 +59,13 @@ export function createDriveStore(): FolderStore {
       let before = 0;
       let after = 0;
       const added: FileItem[] = [];
+      // Scans are turned into new PDFs, so only plain uploads are checked against what is there.
+      let skipped = 0;
+      if (!options.scan || options.keepOriginal) {
+        const there = await api<FolderContents>(`/api/folders/${id}`).then((c) => c.files, () => []);
+        ({ keep: files, skipped } = await dropDuplicates(files, there));
+        count = there.length;
+      }
       for (const [i, original] of files.entries()) {
         options.onProgress?.(i, files.length);
         try {
@@ -94,7 +103,7 @@ export function createDriveStore(): FolderStore {
       }
       options.onProgress?.(files.length, files.length);
       const note = before > after ? `scan ${formatBytes(before)} → ${formatBytes(after)}` : undefined;
-      return { files: count, saved, failed, added, note };
+      return { files: count, saved, failed, skipped, added, note };
     },
     async renameFile(id, name) {
       return (await api<{ file: FileItem }>(`/api/files/${id}`, { method: "PATCH", body: JSON.stringify({ name }) })).file;
@@ -107,6 +116,9 @@ export function createDriveStore(): FolderStore {
     },
     async restoreFile(id) {
       await api(`/api/files/${id}`, { method: "PATCH", body: JSON.stringify({ restore: true }) });
+    },
+    inventory() {
+      return api<Inventory>("/api/inventory");
     },
     fileUrl(file, download) {
       return `/api/files/${file.id}/content${download ? "?download=1" : ""}`;

@@ -6,6 +6,7 @@ import { mimeOf } from "@/lib/uploads";
 import { DEFAULT_SHOW, EMPTY_PROFILE, expiresFrom, shareState, toShareCheck, type Profile, type Share } from "@/lib/shares";
 import { MAX_ITEMS, maskSecret, type ProfileItem } from "@/lib/profile";
 import { snippet, type FileNote } from "@/lib/smart/notes";
+import { dropDuplicates } from "@/lib/dedupe";
 import type { FolderStore } from "./types";
 import { isOrderKey, parseOrderIds, type Orders } from "@/lib/order";
 
@@ -146,8 +147,10 @@ export function createDemoStore(): FolderStore {
       write([...list, f]);
       return f;
     },
-    async addFiles(id, picked) {
+    async addFiles(id, all0, options = {}) {
       const added: FileItem[] = [];
+      const there = [...files.values()].filter((d) => d.folderId === id && !d.deletedAt).map((d) => d.item);
+      const { keep: picked, skipped } = !options.scan || options.keepOriginal ? await dropDuplicates(all0, there) : { keep: all0, skipped: 0 };
       for (const f of picked) {
         const item: FileItem = { id: crypto.randomUUID(), name: f.name, mime: mimeOf(f), size: f.size, createdAt: Date.now() };
         files.set(item.id, { item, folderId: id, url: URL.createObjectURL(f), deletedAt: null });
@@ -155,7 +158,7 @@ export function createDemoStore(): FolderStore {
       }
       const list = all();
       const folder = byId(list, id);
-      return { files: folder ? counted(list, folder).files : 0, saved: added.length, failed: 0, added };
+      return { files: folder ? counted(list, folder).files : 0, saved: added.length, failed: 0, skipped, added };
     },
     async renameFile(id, name) {
       const d = file(id);
@@ -172,6 +175,15 @@ export function createDemoStore(): FolderStore {
     },
     async restoreFile(id) {
       file(id).deletedAt = null;
+    },
+    async inventory() {
+      const list = all();
+      const live = list.filter((f) => !gone(list, f.id));
+      const ids = new Set(live.map((f) => f.id));
+      return {
+        folders: live.map((f) => ({ id: f.id, name: f.name, color: f.color, parentId: f.parentId ?? null, createdAt: f.createdAt })),
+        files: [...files.values()].filter((d) => !d.deletedAt && ids.has(d.folderId)).map((d) => ({ ...d.item, folderId: d.folderId })),
+      };
     },
     fileUrl(item) {
       return files.get(item.id)?.url ?? "";

@@ -6,11 +6,11 @@ export type TestFile = { name: string; mimeType: string; buffer: Buffer };
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 
 export const files = {
-  txt: (name = "notes.txt"): TestFile => ({ name, mimeType: "text/plain", buffer: Buffer.from("Bring passport\nBring two photos\n") }),
+  txt: (name = "notes.txt"): TestFile => ({ name, mimeType: "text/plain", buffer: Buffer.from(`Bring passport\nBring two photos\n# ${name}\n`) }),
   csv: (name = "expenses.csv"): TestFile => ({ name, mimeType: "text/csv", buffer: Buffer.from('Name,City,Amount\nAnna,"Berlin, Mitte",120\nRatul,Dresden,80\n') }),
   png: (name = "photo.png"): TestFile => ({ name, mimeType: "image/png", buffer: PNG }),
-  docx: (name = "contract.docx"): TestFile => ({ name, mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", buffer: Buffer.alloc(2048, 7) }),
-  zip: (name = "backup.zip"): TestFile => ({ name, mimeType: "application/zip", buffer: Buffer.alloc(512, 1) }),
+  docx: (name = "contract.docx"): TestFile => ({ name, mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", buffer: Buffer.concat([Buffer.from(name), Buffer.alloc(2048, 7)]) }),
+  zip: (name = "backup.zip"): TestFile => ({ name, mimeType: "application/zip", buffer: Buffer.concat([Buffer.from(name), Buffer.alloc(512, 1)]) }),
 };
 
 export const card = (page: Page, name: string) => page.locator(".fgrid .fcard", { has: page.locator(`b[title="${name}"]`) });

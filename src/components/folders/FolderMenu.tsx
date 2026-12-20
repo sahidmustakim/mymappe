@@ -13,12 +13,14 @@ type Props = {
   onColor: (hex: string) => void;
   /** Opens the share sheet: link, QR card, freeze. */
   onShare: () => void;
+  /** Saves the folder and everything in it as one ZIP. */
+  onDownload: () => void;
   onClose: () => void;
   /** Pin, star and important only apply to folders on the home screen. */
   nested?: boolean;
 };
 
-export default function FolderMenu({ folder: f, x, y, onAction, onColor, onShare, onClose, nested }: Props) {
+export default function FolderMenu({ folder: f, x, y, onAction, onColor, onShare, onDownload, onClose, nested }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: x, top: y });
 
@@ -92,6 +94,9 @@ export default function FolderMenu({ folder: f, x, y, onAction, onColor, onShare
         ))}
       </div>
       <hr />
+      <button role="menuitem" onClick={onDownload} disabled={!f.files}>
+        Download as ZIP
+      </button>
       <button role="menuitem" onClick={onShare}>
         Share link and QR…
       </button>
