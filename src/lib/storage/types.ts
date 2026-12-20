@@ -4,6 +4,7 @@ import type { Profile, Share, ShareCheck, ShareInput, SharePatch } from "@/lib/s
 import type { ProfileItem, ProfileItemInput } from "@/lib/profile";
 import type { FileNote, FoundFile } from "@/lib/smart/notes";
 import type { Orders } from "@/lib/order";
+import type { Inventory } from "@/lib/inventory";
 
 export type TrashRef = Pick<TrashItem, "kind" | "id">;
 
@@ -14,7 +15,8 @@ export type UploadOptions = {
   onProgress?: (done: number, total: number) => void;
 };
 
-export type UploadResult = { files: number; saved: number; failed: number; added: FileItem[]; note?: string };
+/** skipped: files left out because the folder already had them, or they were picked twice. */
+export type UploadResult = { files: number; saved: number; failed: number; skipped?: number; added: FileItem[]; note?: string };
 
 /**
  * Where folders live. The demo store keeps them in this browser;
@@ -35,6 +37,8 @@ export interface FolderStore {
   moveFile(id: string, folderId: string): Promise<FileItem>;
   removeFile(id: string): Promise<void>;
   restoreFile(id: string): Promise<void>;
+  /** Every folder and file outside the Trash, flat: for Stats and folder downloads. */
+  inventory(): Promise<Inventory>;
   /** Address to show or download the file. */
   fileUrl(file: FileItem, download?: boolean): string;
   thumbUrl(file: FileItem): string | null;

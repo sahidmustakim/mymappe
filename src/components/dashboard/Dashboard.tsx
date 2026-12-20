@@ -24,6 +24,9 @@ import { DownloadIcon, LinkIcon, HomeIcon, MoveIcon, PlusIcon, RestoreIcon, Sear
 import ConfirmSheet from "@/components/files/ConfirmSheet";
 import SelectBar from "@/components/files/SelectBar";
 import TrashView from "@/components/files/TrashView";
+import StatsView from "@/components/stats/StatsView";
+import { downloadFolder } from "@/lib/folder-download";
+import type { Inventory } from "@/lib/inventory";
 import { captureFlip, emptyAll, flyToBin, popOut, shred } from "@/lib/motion";
 import FolderIcon from "@/components/folders/FolderIcon";
 import FolderTile from "@/components/folders/FolderTile";
@@ -69,7 +72,7 @@ const folderFromUrl = () => {
 };
 const viewInUrl = () => {
   const v = new URLSearchParams(window.location.search).get("view");
-  return v === "trash" || v === "shares" || v === "profile" ? v : null;
+  return v === "trash" || v === "shares" || v === "profile" || v === "stats" ? v : null;
 };
 const profilePageFromUrl = (): ProfilePage => {
   const s = new URLSearchParams(window.location.search).get("s");
@@ -146,6 +149,10 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
   const [profile, setProfile] = useState<Profile | null>(null);
   /* v0.6: the private profile. Loaded with the home screen for expiry reminders. */
   const [profileOpen, setProfileOpen] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(false);
+  const [inv, setInv] = useState<Inventory | null>(null);
+  /** The folder being downloaded as a ZIP. */
+  const [zipping, setZipping] = useState<string | null>(null);
   const [profilePage, setProfilePage] = useState<ProfilePage>(null);
   const [items, setItems] = useState<ProfileItem[] | null>(null);
   const today = useToday();
@@ -235,6 +242,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
     setTrashOpen(false);
     setSharesOpen(false);
     setProfileOpen(false);
+    setStatsOpen(false);
     if (openRef.current !== id) setView(null);
     openRef.current = id;
     setOpenId(id);
@@ -300,6 +308,17 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
     [go, goProfile],
   );
 
+  const goStats = useCallback(
+    (push = true) => {
+      go(null, false);
+      setStatsOpen(true);
+      setInv(null);
+      if (push) window.history.pushState(null, "", "/app?view=stats");
+      store?.inventory().then(setInv, () => setInv({ folders: [], files: [] }));
+    },
+    [go, store],
+  );
+
   const goTrash = useCallback(
     (push = true) => {
       go(null, false);
@@ -319,6 +338,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
       if (v === "trash") goTrash(false);
       else if (v === "shares") goShares(false);
       else if (v === "profile") goProfile(profilePageFromUrl(), false);
+      else if (v === "stats") goStats(false);
       else go(folderFromUrl(), false);
     };
     const t = fromUrl || viewInUrl() ? window.setTimeout(byUrl, 0) : 0;
@@ -328,7 +348,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
       window.clearTimeout(t);
       window.removeEventListener("popstate", pop);
     };
-  }, [go, goTrash, goShares, goProfile]);
+  }, [go, goTrash, goShares, goProfile, goStats]);
 
   // Search also looks inside files: names, and the text Smart scan read from them.
   useEffect(() => {
@@ -618,10 +638,11 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
         if (el && !reducedMotion()) el.animate([{ transform: "scale(1)" }, { transform: "scale(1.045)" }, { transform: "scale(1)" }], { duration: 460 });
       }
       const what = result.saved === 1 ? (files.length === 1 ? files[0].name : "1 file") : `${result.saved} files`;
+      const dupes = result.skipped ? `${result.skipped} already there, skipped` : "";
       say(
         !result.saved
-          ? "Upload failed. Files can be up to 1 GB."
-          : `Added ${what} to ${f.name}${result.note ? ` (${result.note})` : ""}${result.failed ? `, ${result.failed} failed` : ""}`,
+          ? dupes ? `Nothing new: ${dupes}` : "Upload failed. Files can be up to 1 GB."
+          : `Added ${what} to ${f.name}${result.note ? ` (${result.note})` : ""}${dupes ? `, ${dupes}` : ""}${result.failed ? `, ${result.failed} failed` : ""}`,
       );
     },
     [byId, keepOriginal, refresh, say, smartOn, store],
@@ -638,6 +659,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
         await refresh().catch(() => {});
         const parts = [
           r.saved ? `Added ${filesLabel(r.saved)}${r.folders ? ` in ${r.folders} ${r.folders === 1 ? "folder" : "folders"}` : ""}` : "Nothing was added",
+          r.dupes ? `${r.dupes} already there, skipped` : "",
           r.skipped ? `${r.skipped} skipped` : "",
           r.failed ? `${r.failed} failed` : "",
         ];
@@ -716,6 +738,21 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
     }
     if (a === "important") patch(f.id, { important: !f.important }, filter === "important");
     if (a === "delete") void remove(f.id);
+  };
+
+  /** The folder and everything in it as one ZIP, saved to this device. */
+  const downloadZip = async (id: string) => {
+    if (!store || zipping) return;
+    setZipping(id);
+    say("Getting the files…");
+    try {
+      const r = await downloadFolder(store, id, (m) => say(`${m}…`));
+      say(`Saved ${r.name} · ${filesLabel(r.files)} · ${formatBytes(r.bytes)}${r.failed ? ` · ${r.failed} could not be read` : ""}`);
+    } catch (e) {
+      say(e instanceof Error && e.message !== "Signed out" ? e.message : "Download stopped");
+    } finally {
+      setZipping(null);
+    }
   };
 
   const onShare = () => {
@@ -1200,7 +1237,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
         <nav className="nav" aria-label="Main">
           <a
             href="/app"
-            aria-current={openId || trashOpen || sharesOpen || profileOpen ? undefined : "page"}
+            aria-current={openId || trashOpen || sharesOpen || profileOpen || statsOpen ? undefined : "page"}
             onClick={(e) => {
               e.preventDefault();
               go(null);
@@ -1237,6 +1274,16 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
             }}
           >
             Profile
+          </a>
+          <a
+            href="/app?view=stats"
+            aria-current={statsOpen ? "page" : undefined}
+            onClick={(e) => {
+              e.preventDefault();
+              goStats();
+            }}
+          >
+            Stats
           </a>
         </nav>
         <label className="search">
@@ -1344,6 +1391,19 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
           coverSrc={(s) => coverSrcOf(store, s.details.cover?.fileId)}
           onProfileCard={() => void openShare({ kind: "profile", id: null, name: profile?.name || user?.name || "My profile", color: profile?.color ?? "#3D7BFA" })}
         />
+      ) : statsOpen && store ? (
+        <StatsView
+          inv={inv}
+          usage={mode === "drive" ? usage : null}
+          zipping={zipping}
+          onBack={() => go(null)}
+          onOpenFolder={(id) => go(id)}
+          onOpenFile={(f) => {
+            openAfter.current = f.id;
+            go(f.folderId);
+          }}
+          onDownload={(id) => void downloadZip(id)}
+        />
       ) : trashOpen && store ? (
         <TrashView
           store={store}
@@ -1375,6 +1435,8 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
           onNavigate={(id) => go(id)}
           onNewFolder={startDraft}
           onAdd={() => setSheet(true)}
+          zipping={zipping === openId}
+          onDownload={() => void downloadZip(openId)}
           onOpenFile={setViewer}
           onFileMenu={(file, x, y) => setCtx({ x, y, label: `${file.name} actions`, items: fileItems(file, false) })}
           onDragState={(on) => setDropping(on ? "view" : null)}
@@ -1390,19 +1452,19 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
               </p>
             </div>
             {mode === "drive" ? (
-              <div className="store glass">
-                <b>Google Drive</b>
+              <button type="button" className="store glass" onClick={() => goStats()} aria-label="Google Drive storage. See stats">
+                <span className="st-top"><b>Google Drive</b><span className="st-see">See stats <ChevronRightIcon width={16} height={16} /></span></span>
                 <div className="bar">
                   <i style={{ width: usage?.limit ? `${Math.max(2, Math.min(100, (usage.used / usage.limit) * 100))}%` : "2%" }} />
                 </div>
                 <span className="mono">{usage ? `${formatBytes(usage.used)} of ${usage.limit ? formatBytes(usage.limit) : "unlimited"} used` : "Connected"}</span>
-              </div>
+              </button>
             ) : (
-              <div className="store glass">
-                <b>Demo mode</b>
+              <button type="button" className="store glass" onClick={() => goStats()} aria-label="Demo mode. See stats">
+                <span className="st-top"><b>Demo mode</b><span className="st-see">See stats <ChevronRightIcon width={16} height={16} /></span></span>
                 <div className="bar"><i /></div>
                 <span className="mono">Saved in this browser only</span>
-              </div>
+              </button>
             )}
           </section>
 
@@ -1625,7 +1687,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
         />
       ) : (
       <nav className="dock glass" aria-label="App">
-        <button type="button" aria-label="Home" aria-current={openId || trashOpen || sharesOpen || profileOpen ? undefined : "page"} onClick={() => go(null)}>
+        <button type="button" aria-label="Home" aria-current={openId || trashOpen || sharesOpen || profileOpen || statsOpen ? undefined : "page"} onClick={() => go(null)}>
           <HomeIcon />
         </button>
         <button type="button" aria-label={trashCount ? `Trash, ${trashCount} items` : "Trash"} aria-current={trashOpen ? "page" : undefined} onClick={() => goTrash()}>
@@ -1699,6 +1761,10 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
           onAction={onMenuAction}
           onColor={(hex) => patch(menuFolder.id, { color: hex })}
           onShare={onShare}
+          onDownload={() => {
+            setMenu(null);
+            void downloadZip(menuFolder.id);
+          }}
           onClose={() => setMenu(null)}
         />
       )}

@@ -6,6 +6,21 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-20
+
+### Added
+- **Stats page.** Open it from Stats in the top bar, or tap the Google Drive card on Home (this works on phones too). It shows:
+  - total size, how many files and folders, and the average file size;
+  - what kind of files you keep (PDFs, images, documents), by size and share;
+  - every folder on Home by size, with a bar, plus the biggest folders anywhere;
+  - the ten largest files, the smallest file and the one added last;
+  - possible duplicates, empty folders, the deepest folder, and how much of your Drive Mappe uses.
+  Tap a folder or file to open it.
+- **Download a folder as a ZIP.** Use Download in an open folder, "Download as ZIP" in a folder's menu, or the download button beside each folder on the Stats page. You get the folder and everything inside it, with its subfolders, in one file. It works on iPhone and Android. Files are stored in the ZIP as they are, not compressed again, so a phone makes it quickly. Files come only through your own Mappe server.
+
+### Changed
+- **No duplicates on upload.** A file is skipped when the folder already has one with the same name and size, or when the same file is picked twice, even under two names. The message says how many were skipped. Scans are not checked, because they become new PDFs.
+
 ## [1.5.4] - 2026-12-11
 
 ### Fixed

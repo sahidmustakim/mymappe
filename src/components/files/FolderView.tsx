@@ -3,7 +3,7 @@
 import { Fragment, type ReactNode, type Ref } from "react";
 import { filesLabel, type FileItem, type FolderContents } from "@/lib/folders";
 import type { FolderStore } from "@/lib/storage/types";
-import { CheckCircleIcon, ChevronLeftIcon, FolderPlusIcon, UploadIcon } from "@/components/icons";
+import { CheckCircleIcon, ChevronLeftIcon, DownloadIcon, FolderPlusIcon, UploadIcon } from "@/components/icons";
 import FolderIcon from "@/components/folders/FolderIcon";
 import FileCard from "./FileCard";
 import type { ArrangeItem } from "@/lib/arrange";
@@ -24,6 +24,9 @@ type Props = {
   onNavigate: (id: string | null) => void;
   onNewFolder: () => void;
   onAdd: () => void;
+  /** Saves this folder and everything in it as one ZIP. */
+  onDownload: () => void;
+  zipping: boolean;
   onOpenFile: (index: number) => void;
   onFileMenu: (file: FileItem, x: number, y: number) => void;
   onDragState: (on: boolean) => void;
@@ -99,6 +102,10 @@ export default function FolderView({ gridRef, filesRef, ...p }: Props) {
               {p.selecting ? "Done" : "Select"}
             </button>
           )}
+          <button className="sortb" type="button" onClick={p.onDownload} disabled={!c?.folder.files || p.zipping} aria-label={`Download ${c?.folder.name ?? "folder"} as ZIP`}>
+            <DownloadIcon width={18} height={18} />
+            {p.zipping ? "Zipping…" : "Download"}
+          </button>
           <button className="sortb" type="button" onClick={p.onNewFolder} disabled={!c}>
             <FolderPlusIcon width={18} height={18} />
             New folder
