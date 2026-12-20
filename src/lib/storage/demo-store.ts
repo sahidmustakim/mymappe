@@ -91,10 +91,15 @@ export function createDemoStore(): FolderStore {
   const counted = (list: DemoFolder[], f: DemoFolder): Folder => {
     const ids = tree(list, f.id);
     let n = 0;
-    for (const d of files.values()) if (!d.deletedAt && ids.has(d.folderId)) n++;
+    let bytes = 0;
+    for (const d of files.values()) {
+      if (d.deletedAt || !ids.has(d.folderId)) continue;
+      n++;
+      bytes += d.item.size;
+    }
     const { deletedAt: _, ...rest } = f;
     void _;
-    return { ...rest, files: n };
+    return { ...rest, files: n, bytes };
   };
   const children = (list: DemoFolder[], parent: string | null) =>
     list.filter((f) => (f.parentId ?? null) === parent && !f.deletedAt).map((f) => counted(list, f));

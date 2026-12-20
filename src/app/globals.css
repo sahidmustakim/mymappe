@@ -2075,3 +2075,11 @@ button.store:hover { transform: translateY(-1px); }
 .st-dot, .st-bar i { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 22%, transparent); }
 .st-row:has(.st-dl:disabled):not(:has(.st-spin)) .st-main { opacity: 0.55; }
 .sortb svg { flex: none; }
+
+/* v1.7 Sort menus: the current choice carries a tick. */
+.menu .tick { margin-left: auto; color: var(--sel); flex: none; }
+/* Phones: Download and New folder become icon buttons so Select and Sort keep their words. */
+@media (max-width: 720px) {
+  .fvh .tools > .sortb.ico { flex: none; width: 46px; padding: 0; }
+  .fvh .tools > .sortb.ico .lbl { display: none; }
+}

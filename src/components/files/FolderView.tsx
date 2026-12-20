@@ -3,7 +3,7 @@
 import { Fragment, type ReactNode, type Ref } from "react";
 import { filesLabel, type FileItem, type FolderContents } from "@/lib/folders";
 import type { FolderStore } from "@/lib/storage/types";
-import { CheckCircleIcon, ChevronLeftIcon, DownloadIcon, FolderPlusIcon, UploadIcon } from "@/components/icons";
+import { CheckCircleIcon, ChevronLeftIcon, DownloadIcon, FolderPlusIcon, SortIcon, UploadIcon } from "@/components/icons";
 import FolderIcon from "@/components/folders/FolderIcon";
 import FileCard from "./FileCard";
 import type { ArrangeItem } from "@/lib/arrange";
@@ -24,6 +24,9 @@ type Props = {
   onNavigate: (id: string | null) => void;
   onNewFolder: () => void;
   onAdd: () => void;
+  /** The current sort, shown on the Sort button. onSort opens the menu below it. */
+  sortLabel: string;
+  onSort: (x: number, y: number) => void;
   /** Saves this folder and everything in it as one ZIP. */
   onDownload: () => void;
   zipping: boolean;
@@ -102,13 +105,28 @@ export default function FolderView({ gridRef, filesRef, ...p }: Props) {
               {p.selecting ? "Done" : "Select"}
             </button>
           )}
-          <button className="sortb" type="button" onClick={p.onDownload} disabled={!c?.folder.files || p.zipping} aria-label={`Download ${c?.folder.name ?? "folder"} as ZIP`}>
+          {!!(c?.files.length || c?.folders.length) && (
+            <button
+              className="sortb"
+              type="button"
+              aria-haspopup="menu"
+              aria-label={`Sort: ${p.sortLabel}`}
+              onClick={(e) => {
+                const r = e.currentTarget.getBoundingClientRect();
+                p.onSort(r.left, r.bottom + 6);
+              }}
+            >
+              <SortIcon />
+              {p.sortLabel}
+            </button>
+          )}
+          <button className="sortb ico" type="button" onClick={p.onDownload} disabled={!c?.folder.files || p.zipping} aria-label={`Download ${c?.folder.name ?? "folder"} as ZIP`}>
             <DownloadIcon width={18} height={18} />
-            {p.zipping ? "Zipping…" : "Download"}
+            <span className="lbl">{p.zipping ? "Zipping…" : "Download"}</span>
           </button>
-          <button className="sortb" type="button" onClick={p.onNewFolder} disabled={!c}>
+          <button className="sortb ico" type="button" onClick={p.onNewFolder} disabled={!c} aria-label="New folder">
             <FolderPlusIcon width={18} height={18} />
-            New folder
+            <span className="lbl">New folder</span>
           </button>
           <button className="pill dark" type="button" onClick={p.onAdd} disabled={!c}>
             <UploadIcon />

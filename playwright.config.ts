@@ -22,7 +22,7 @@ export default defineConfig({
   projects: [
     {
       name: "demo",
-      testMatch: /(demo|share|profile|smart|qr|arrange|ask|cards|datepicker|stats)\.spec\.ts/,
+      testMatch: /(demo|share|profile|smart|qr|arrange|ask|cards|datepicker|stats|sort)\.spec\.ts/,
       use: { ...devices["Desktop Chrome"], baseURL: `http://localhost:${DEMO_PORT}`, reducedMotion: "reduce" },
     },
     {

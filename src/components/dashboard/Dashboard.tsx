@@ -6,7 +6,15 @@ import {
   nameTaken,
   nextColor,
   sortFolders,
+  sortFiles,
+  folderSortFor,
   visibleFolders,
+  isFileSort,
+  isFolderSort,
+  FILE_SORTS,
+  FOLDER_SORTS,
+  SORT_LABEL,
+  type FileSort,
   type Crumb,
   type FileItem,
   type Folder,
@@ -88,9 +96,22 @@ async function each<T>(items: T[], fn: (t: T) => Promise<unknown>, n = 4) {
   }));
 }
 
+/** Menu items for a sort order: one tick on the current one, your own order set apart at the end. */
+function sortItems<K extends FolderSort | FileSort>(keys: K[], current: K, pick: (k: K) => void): MenuItem[] {
+  const items: MenuItem[] = [];
+  for (const k of keys) {
+    if (k === "mine") items.push("divider");
+    items.push({ label: SORT_LABEL[k], checked: k === current, onSelect: () => pick(k) });
+  }
+  return items;
+}
+
 export type DashboardUser = { name: string; email: string; picture: string | null };
 
 const KEEP_KEY = "mappe:keep-original";
+/** Sort orders you picked, kept on this device. */
+const SORT_HOME_KEY = "mappe:sort:home";
+const SORT_FILES_KEY = "mappe:sort:files";
 /** Smart scan reads photo uploads on this device. On unless turned off. */
 const SMART_KEY = "mappe:smart-scan";
 /** A scan longer than this is saved without reading it. */
@@ -112,6 +133,16 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
   const [folders, setFolders] = useState<Folder[] | null>(null);
   const [filter, setFilter] = useState<FolderFilter>("all");
   const [sort, setSort] = useState<FolderSort>("az");
+  /** How files and subfolders are ordered inside every folder. */
+  const [fileSort, setFileSort] = useState<FileSort>("newest");
+  const saveSort = useCallback((v: FolderSort) => {
+    setSort(v);
+    localStorage.setItem(SORT_HOME_KEY, v);
+  }, []);
+  const saveFileSort = useCallback((v: FileSort) => {
+    setFileSort(v);
+    localStorage.setItem(SORT_FILES_KEY, v);
+  }, []);
   const [query, setQuery] = useState("");
   const [qr, setQr] = useState(false);
   /** Files whose name or read text matches the search, with the query they belong to. */
@@ -209,6 +240,10 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
         setKeepOriginal(localStorage.getItem(KEEP_KEY) === "1");
         setSmartOn(localStorage.getItem(SMART_KEY) !== "0");
         setAskSettings(loadAskSettings());
+        const savedHome = localStorage.getItem(SORT_HOME_KEY);
+        const savedFiles = localStorage.getItem(SORT_FILES_KEY);
+        if (isFolderSort(savedHome)) setSort(savedHome);
+        if (isFileSort(savedFiles)) setFileSort(savedFiles);
       })
       .catch(() => {
         setFolders([]);
@@ -461,10 +496,13 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
     () =>
       view && {
         ...view,
-        folders: applyOrder(view.folders, orders[`folders:${view.folder.id}`], (f) => f.id),
-        files: applyOrder(view.files, orders[`files:${view.folder.id}`], (f) => f.id),
+        folders:
+          fileSort === "mine"
+            ? applyOrder(view.folders, orders[`folders:${view.folder.id}`], (f) => f.id)
+            : sortFolders(view.folders, folderSortFor(fileSort)),
+        files: fileSort === "mine" ? applyOrder(view.files, orders[`files:${view.folder.id}`], (f) => f.id) : sortFiles(view.files, fileSort),
       },
-    [view, orders],
+    [view, orders, fileSort],
   );
 
   // Opens a search result once its folder is on screen.
@@ -805,7 +843,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
   useEffect(() => {
     store?.getOrders().then((o) => {
       setOrders(o);
-      if (o.home?.length) setSort("mine");
+      if (o.home?.length && !localStorage.getItem(SORT_HOME_KEY)) setSort("mine");
     }, () => {});
   }, [store]);
 
@@ -1165,7 +1203,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
     onArrange: (ids) => {
       const full = (sort === "mine" ? mine : visibleFolders(list, "all", "", sort)).map((f) => f.id);
       arrangeList("home", mergeOrder(full, ids));
-      setSort("mine");
+      saveSort("mine");
     },
   });
   const subArr = useArrange({
@@ -1173,7 +1211,13 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
     layout: "grid",
     disabled: !!editing || !!draftColor,
     onHold: (id, x, y) => openMenu(id, x, y),
-    onArrange: (ids) => openId && arrangeList(`folders:${openId}`, ids),
+    onArrange: (ids) => {
+      if (!openId) return;
+      arrangeList(`folders:${openId}`, ids);
+      // Dragging means "this is my order": the files keep the order they are shown in now.
+      if (fileSort !== "mine") arrangeList(`files:${openId}`, files.map((f) => f.id));
+      saveFileSort("mine");
+    },
   });
   const fileArr = useArrange({
     ids: files.map((f) => f.id),
@@ -1183,7 +1227,12 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
       const f = files.find((x) => x.id === id);
       if (f) setCtx({ x, y, label: `${f.name} actions`, items: fileItems(f, false) });
     },
-    onArrange: (ids) => openId && arrangeList(`files:${openId}`, ids),
+    onArrange: (ids) => {
+      if (!openId) return;
+      arrangeList(`files:${openId}`, ids);
+      if (fileSort !== "mine") arrangeList(`folders:${openId}`, (shownView?.folders ?? []).map((f) => f.id));
+      saveFileSort("mine");
+    },
   });
 
   const tiles = (items: Folder[], nested: boolean): ReactNode => (
@@ -1435,6 +1484,8 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
           onNavigate={(id) => go(id)}
           onNewFolder={startDraft}
           onAdd={() => setSheet(true)}
+          sortLabel={SORT_LABEL[fileSort]}
+          onSort={(x, y) => setCtx({ x, y, label: "Sort files", items: sortItems(FILE_SORTS, fileSort, saveFileSort) })}
           zipping={zipping === openId}
           onDownload={() => void downloadZip(openId)}
           onOpenFile={setViewer}
@@ -1592,13 +1643,23 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
                 <button
                   className="sortb"
                   type="button"
-                  onClick={() => {
-                    capture();
-                    setSort((s) => (s === "az" ? "newest" : s === "newest" ? "mine" : "az"));
+                  aria-haspopup="menu"
+                  aria-label={`Sort folders: ${SORT_LABEL[sort]}`}
+                  onClick={(e) => {
+                    const r = e.currentTarget.getBoundingClientRect();
+                    setCtx({
+                      x: r.left,
+                      y: r.bottom + 6,
+                      label: "Sort folders",
+                      items: sortItems(FOLDER_SORTS, sort, (k) => {
+                        capture();
+                        saveSort(k);
+                      }),
+                    });
                   }}
                 >
                   <SortIcon />
-                  {sort === "az" ? "A to Z" : sort === "newest" ? "Newest" : "Your order"}
+                  {SORT_LABEL[sort]}
                 </button>
                 <button className="pill dark" type="button" onClick={startDraft}>
                   <PlusIcon />

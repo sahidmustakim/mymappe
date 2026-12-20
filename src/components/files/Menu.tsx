@@ -2,7 +2,8 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
-export type MenuItem = { label: string; hint?: string; danger?: boolean; onSelect: () => void } | "divider";
+/** checked makes the item one choice of several (a sort order, say), shown with a tick. */
+export type MenuItem = { label: string; hint?: string; danger?: boolean; checked?: boolean; onSelect: () => void } | "divider";
 
 /** A small glass context menu that stays on screen and closes on outside tap, Escape, scroll or resize. */
 export default function Menu({ x, y, label, items, onClose }: { x: number; y: number; label: string; items: MenuItem[]; onClose: () => void }) {
@@ -55,7 +56,8 @@ export default function Menu({ x, y, label, items, onClose }: { x: number; y: nu
         ) : (
           <button
             key={it.label}
-            role="menuitem"
+            role={it.checked === undefined ? "menuitem" : "menuitemradio"}
+            aria-checked={it.checked}
             className={it.danger ? "del" : undefined}
             onClick={() => {
               onClose();
@@ -64,6 +66,11 @@ export default function Menu({ x, y, label, items, onClose }: { x: number; y: nu
           >
             {it.label}
             {it.hint && <kbd>{it.hint}</kbd>}
+            {it.checked && (
+              <svg className="tick" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M5 12.5l4.5 4.5L19 7.5" />
+              </svg>
+            )}
           </button>
         ),
       )}
