@@ -9,6 +9,14 @@ test.beforeEach(async ({ page }) => {
   await upload(page, [files.txt(), files.csv(), files.docx()]);
 });
 
+test("videos get their own type in Stats, even when the phone sent no file type", async ({ page }) => {
+  await upload(page, [{ name: "clip.mp4", mimeType: "video/mp4", buffer: Buffer.alloc(4096, 9) }, { name: "reel.mov", mimeType: "application/octet-stream", buffer: Buffer.alloc(3000, 8) }]);
+  await page.locator('.nav a[href="/app?view=stats"]').click();
+  const videos = page.locator(".st-legend li", { hasText: "Videos" });
+  await expect(videos).toContainText("2 files");
+  await expect(page.locator(".st-file", { hasText: "clip.mp4" }).locator(".st-kind")).toHaveText("VID");
+});
+
 test("an upload skips files the folder already has, and the same bytes picked twice", async ({ page }) => {
   await page.getByRole("button", { name: "Add files" }).click();
   let chooser = page.waitForEvent("filechooser");

@@ -6,6 +6,11 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-20
+
+### Changed
+- **Stats: Videos are their own type.** Videos used to count under Other. They now have their own colour and a VID badge. A video still counts as one when the phone sent no file type, because its name ending (.mp4, .mov and others) is checked too.
+
 ## [1.6.0] - 2026-12-20
 
 ### Added
