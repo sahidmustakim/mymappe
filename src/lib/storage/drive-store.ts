@@ -8,6 +8,7 @@ import type { Orders } from "@/lib/order";
 import type { AskEvent, AskStatus, Explanation, Reminder } from "@/lib/ask/types";
 import type { Inventory } from "@/lib/inventory";
 import { dropDuplicates } from "@/lib/dedupe";
+import type { LetterGuess } from "@/lib/smart/letter";
 import type { FolderStore, UploadResult } from "./types";
 
 export class StoreError extends Error {}
@@ -227,6 +228,9 @@ export function createDriveStore(): FolderStore {
     },
     async explain(fileId) {
       return api<Explanation>("/api/ask/explain", { method: "POST", body: JSON.stringify({ fileId }) });
+    },
+    async suggestFolder(text, folders) {
+      return (await api<{ guess: LetterGuess }>("/api/letter", { method: "POST", body: JSON.stringify({ text, folders }) })).guess;
     },
     async listReminders() {
       return (await api<{ reminders: Reminder[] }>("/api/reminders")).reminders;

@@ -33,12 +33,14 @@
 
 * { box-sizing: border-box; min-width: 0; }
 html, body { margin: 0; }
-body {
+body, .topfade, .dockfade {
   background:
     radial-gradient(70vw 45vw at -5% -5%, var(--b1), transparent 70%),
     radial-gradient(55vw 45vw at 105% 5%, var(--b2), transparent 70%),
     var(--bg);
   background-attachment: fixed;
+}
+body {
   color: var(--ink);
   font: 16px/1.5 var(--font-text), system-ui, sans-serif;
   overflow-x: clip;
@@ -152,7 +154,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--sel); outline-o
 .tile.drop { box-shadow: inset 0 1px 0 var(--hi), 0 0 0 2px var(--c), 0 20px 40px -18px var(--c); }
 .tile.drop .ff { transform: perspective(220px) rotateX(-32deg); }
 .tile h3 { font-size: 22px; font-weight: 700; margin-top: auto; line-height: 1.15; overflow-wrap: anywhere; }
-.tile .mono { margin: 6px 0 0; display: flex; align-items: center; gap: 6px; }
+.tile .mono { margin: 6px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; }
+.tile .mono > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .tile .tact { position: absolute; right: 12px; top: 12px; display: flex; gap: 2px; }
 .nm { margin-top: auto; font-family: var(--font-display); font-size: 22px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.15; border: 0; border-bottom: 2px solid var(--sel); border-radius: 0; background: transparent; color: var(--ink); width: 100%; padding: 2px 0; outline: none; -webkit-user-select: text; user-select: text; }
 .nm::placeholder { color: var(--muted); font-weight: 600; }
@@ -183,7 +186,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--sel); outline-o
 
 /* Menu, toast, dock */
 /* Floating surfaces are less see-through, so text on them stays readable whatever scrolls behind. */
-.top, .menu, .acct { --glass: light-dark(rgba(252, 252, 250, 0.88), rgba(28, 28, 32, 0.9)); }
+.top, .menu, .acct, .dock, .toast { --glass: light-dark(rgba(252, 252, 250, 0.88), rgba(28, 28, 32, 0.9)); }
 .menu { position: fixed; z-index: 60; width: 250px; border-radius: 20px; padding: 6px; display: grid; }
 .menu > button { border: 0; background: none; text-align: left; padding: 10px 12px; border-radius: 12px; font-size: 15px; display: flex; gap: 10px; align-items: center; }
 .menu > button:hover, .menu > button:focus-visible { background: color-mix(in srgb, var(--ink) 7%, transparent); outline: none; }
@@ -197,10 +200,15 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--sel); outline-o
 .chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 4px 8px 8px; }
 .chips button { height: 36px; border-radius: 10px; border: 0; background: color-mix(in srgb, var(--ink) 7%, transparent); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .chips button:hover { background: var(--btn); color: var(--btnink); }
-.toast { position: fixed; z-index: 80; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none; border-radius: 16px; padding: 10px 10px 10px 18px; display: flex; gap: 12px; align-items: center; font-size: 15px; font-weight: 500; transition: opacity 0.25s, transform 0.25s; max-width: calc(100% - 32px); overflow-wrap: anywhere; min-height: 52px; }
+.toast { position: fixed; z-index: 80; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none; border-radius: 16px; padding: 10px 10px 10px 18px; display: flex; gap: 12px; align-items: center; font-size: 15px; font-weight: 500; transition: opacity 0.25s, transform 0.25s; width: max-content; max-width: min(480px, calc(100% - 32px)); overflow-wrap: anywhere; min-height: 52px; overflow: hidden; }
+.toast > span { flex: 1; min-width: 0; padding-right: 8px; }
+.toast .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.toast .bar i { display: block; height: 100%; background: var(--sel); transition: width 0.3s ease; }
+/* Keeps content scrolling behind the floating top bar from showing in the gap above it. */
+.topfade { position: fixed; z-index: 29; inset: 0 0 auto; height: 28px; pointer-events: none; -webkit-mask: linear-gradient(#000 45%, transparent); mask: linear-gradient(#000 45%, transparent); }
 .toast[data-on="true"] { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 .toast button { border: 0; background: var(--btn); color: var(--btnink); border-radius: 10px; height: 36px; padding: 0 14px; font-weight: 600; flex: none; }
-.dock { display: none; }
+.dock, .dockfade { display: none; }
 .note { margin: 22px 0 60px; font-size: 13px; color: var(--muted); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
@@ -223,7 +231,10 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--sel); outline-o
   .dock button[aria-current="page"] { color: var(--ink); }
   .dock button.plus { width: 60px; background: var(--btn); color: var(--btnink); }
   .note { margin-bottom: 120px; }
-  .toast { bottom: 100px; }
+  .toast { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 80px); }
+  .dockfade { display: block; position: fixed; z-index: 39; inset: auto 0 0; height: 110px; pointer-events: none; -webkit-mask: linear-gradient(transparent, #000 70%); mask: linear-gradient(transparent, #000 70%); }
+  .top { gap: 10px; }
+  .search { padding: 0 10px; gap: 6px; }
   .tools { margin-left: 0; width: 100%; }
   .seg { flex: 1 1 100%; }
   .seg button { flex: 1; padding: 0 6px; }
@@ -233,8 +244,14 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--sel); outline-o
   .tile { min-height: 180px; padding: 16px; border-radius: 20px; }
   .tile h3, .nm { font-size: 18px; }
   .tile .mono { font-size: 12px; }
-  .tile .fi { transform: scale(0.82); transform-origin: left top; }
+  .tile .fi { transform: scale(0.7); transform-origin: left top; margin: 0 0 -18px; }
+  .tile .tact { right: 6px; top: 6px; gap: 0; }
+  .tile .tact .ib { width: 36px; height: 36px; }
   .store { min-width: 0; width: 100%; }
+}
+/* Small phones: the wordmark gives its room to the search field. */
+@media (max-width: 380px) {
+  .top .logo { font-size: 0; gap: 0; }
 }
 
 /* Plain text pages: privacy, terms */
@@ -456,6 +473,7 @@ button.logo { border: 0; background: none; padding: 0; color: inherit; cursor: p
 .ai.scan { background: linear-gradient(160deg, #5fe08a, #1e9f5a); }
 .ai.folder { background: linear-gradient(160deg, #ffc94d, #f5a524); }
 .ai.new-folder { background: linear-gradient(160deg, #5a5a60, #2c2c30); }
+.ai.letter { background: linear-gradient(160deg, #a48bff, #5b45d6); }
 .ai.qr { background: linear-gradient(160deg, #6aa0ff, #2f5fd8); }
 
 /* Folder picker */
@@ -2113,3 +2131,18 @@ button.store:hover { transform: translateY(-1px); }
 /* The count and "Important" each stay on one line and wrap as a whole. */
 .tile .mono { flex-wrap: wrap; gap: 2px 10px; }
 .tile .mono > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+
+/* Sort a letter */
+.letter .shead { display: grid; justify-content: start; gap: 4px; }
+.letter .shead p { text-align: start; }
+.letter-go { padding: 14px; box-shadow: inset 0 0 0 2px var(--sel); }
+.letter-go b { font-size: 17px; }
+.letter-name { display: grid; gap: 6px; font-size: 14px; font-weight: 500; }
+.letter-more { display: flex; flex-wrap: wrap; gap: 8px; }
+.letter-more .pill { flex: 1; justify-content: center; background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink); }
+.letter .pill:disabled { opacity: 0.5; }
+.letter .pill.big { justify-content: center; }
+.letter-err { margin: 0; color: var(--danger); font-size: 14px; }
+.letter-sent { font-size: 13px; color: var(--muted); }
+.letter-sent summary { cursor: pointer; padding: 6px 0; }
+.letter-sent pre { max-height: 160px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-mono-ui); font-size: 12px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--ink) 5%, transparent); }

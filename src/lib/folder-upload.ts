@@ -77,7 +77,7 @@ export async function uploadTree(
   parentId: string | null,
   picked: PickedFile[],
   color: string,
-  options: UploadOptions & { onStatus?: (msg: string) => void } = {},
+  options: UploadOptions & { onStatus?: (msg: string, progress?: number) => void } = {},
 ): Promise<TreeResult> {
   const usable: PickedFile[] = [];
   let skipped = 0;
@@ -133,7 +133,7 @@ export async function uploadTree(
     }
     const r = await store.addFiles(target, group.map((p) => p.file), {
       ...options,
-      onProgress: (i) => options.onStatus?.(`Uploading ${Math.min(done + i + 1, usable.length)} of ${usable.length}${k ? ` · ${k.split("/").pop()}` : ""}`),
+      onProgress: (i) => options.onStatus?.(`Uploading ${Math.min(done + i + 1, usable.length)} of ${usable.length}${k ? ` · ${k.split("/").pop()}` : ""}`, (done + i) / usable.length),
     });
     saved += r.saved;
     failed += r.failed;

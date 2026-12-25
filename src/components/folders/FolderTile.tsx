@@ -142,11 +142,13 @@ export default function FolderTile(p: Props) {
         <h3>{f.name}</h3>
       )}
       <p className="mono">
-        <span>
-          {f.important && <i className="dot" />}
-          {filesLabel(f.files)}
-        </span>
-        {f.important && <span className="impt">Important</span>}
+        <span>{filesLabel(f.files)}</span>
+        {f.important && (
+          <span className="impt">
+            <i className="dot" />
+            Important
+          </span>
+        )}
       </p>
       {!!p.peek?.summary && (
         <p className="tsum">

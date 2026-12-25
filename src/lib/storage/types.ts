@@ -4,6 +4,7 @@ import type { Profile, Share, ShareCheck, ShareInput, SharePatch } from "@/lib/s
 import type { ProfileItem, ProfileItemInput } from "@/lib/profile";
 import type { FileNote, FoundFile } from "@/lib/smart/notes";
 import type { Orders } from "@/lib/order";
+import type { LetterGuess } from "@/lib/smart/letter";
 import type { Inventory } from "@/lib/inventory";
 
 export type TrashRef = Pick<TrashItem, "kind" | "id">;
@@ -83,6 +84,8 @@ export interface FolderStore {
   askStatus(): Promise<AskStatus>;
   /** A read file explained in plain words. */
   explain(fileId: string): Promise<Explanation>;
+  /** Sort a letter: asks the AI which of these folders fits the masked text. Null when there is no AI to ask. */
+  suggestFolder(maskedText: string, folders: string[]): Promise<LetterGuess | null>;
   listReminders(): Promise<Reminder[]>;
   addReminder(r: Omit<Reminder, "id">): Promise<Reminder>;
   deleteReminder(id: string): Promise<void>;

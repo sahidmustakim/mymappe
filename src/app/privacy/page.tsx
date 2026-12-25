@@ -35,6 +35,14 @@ export default function Privacy() {
         <li>The app runs on Vercel in Frankfurt, Germany.</li>
       </ul>
 
+      <h2>Sorting a letter with AI</h2>
+      <p>
+        When you choose <b>Sort a letter for me</b>, the letter is read on your device. If AI is set up and Ask Mappe is on, the start of
+        its text and your home folder names go to Groq, a US company, to suggest a folder. ID, account, tax and insurance numbers are
+        hidden first, but names and addresses can remain. Mappe does not save this text. Groq may keep requests for up to 30 days unless
+        the owner of this copy has turned on Zero Data Retention at Groq. With Ask Mappe off, letters are sorted on your device only.
+      </p>
+
       <h2>What Mappe never does</h2>
       <ul>
         <li>No ads, no tracking, no analytics cookies.</li>
