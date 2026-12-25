@@ -84,6 +84,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--sel); outline-o
 .nav > span { opacity: 0.55; cursor: default; }
 .search { flex: 1; display: flex; align-items: center; gap: 8px; height: 40px; border-radius: 14px; background: color-mix(in srgb, var(--ink) 5%, transparent); padding: 0 12px; max-width: 340px; margin-left: auto; }
 .search input { flex: 1; border: 0; background: none; font: inherit; font-size: 16px; color: var(--ink); outline: none; height: 100%; }
+.search:focus-within { box-shadow: 0 0 0 2px var(--sel); }
+.search input:placeholder-shown::-webkit-search-cancel-button { display: none; }
 .search svg { color: var(--muted); flex: none; }
 .pill { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px; border-radius: 99px; border: 0; font-weight: 600; font-size: 15px; white-space: nowrap; }
 .pill.dark { background: var(--btn); color: var(--btnink); box-shadow: 0 8px 20px -10px var(--shadow); }
@@ -207,7 +209,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--sel); outline-o
 /* Keeps content scrolling behind the floating top bar from showing in the gap above it. */
 .topfade { position: fixed; z-index: 29; inset: 0 0 auto; height: 28px; pointer-events: none; -webkit-mask: linear-gradient(#000 45%, transparent); mask: linear-gradient(#000 45%, transparent); }
 .toast[data-on="true"] { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
-.toast button { border: 0; background: var(--btn); color: var(--btnink); border-radius: 10px; height: 36px; padding: 0 14px; font-weight: 600; flex: none; }
+.toast button { border: 0; background: var(--btn); color: var(--btnink); border-radius: 12px; height: 44px; padding: 0 14px; font-weight: 600; flex: none; }
 .dock, .dockfade { display: none; }
 .note { margin: 22px 0 60px; font-size: 13px; color: var(--muted); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -406,6 +408,7 @@ button.logo { border: 0; background: none; padding: 0; color: inherit; cursor: p
 .fmeta b { font-size: 15px; font-weight: 600; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fmeta .mono { font-size: 11px; letter-spacing: 0.06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fcard .ib { position: absolute; right: 6px; bottom: 8px; width: 34px; height: 34px; }
+.fcard.fresh { box-shadow: inset 0 1px 0 var(--hi), 0 0 0 2px var(--sel), 0 0 0 6px color-mix(in srgb, var(--sel) 25%, transparent); }
 .fcard.ghost { cursor: default; }
 .fcard.ghost .thumb { animation: pulse 1.4s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: 0.55; } }
@@ -1186,7 +1189,20 @@ button.logo { border: 0; background: none; padding: 0; color: inherit; cursor: p
 .ss-done { display: grid; gap: 10px; padding: 6px 2px; }
 .ss-done b { font-size: 18px; }
 .ss-done > span { font-size: 14px; color: var(--muted); line-height: 1.5; }
-.ss-done-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 4px; }
+.ss-done-row { display: grid; gap: 8px; margin-top: 4px; }
+.ss-link { min-height: 44px; }
+/* Where a file is going, then where it is */
+.savedto { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 18px; background: color-mix(in srgb, var(--panel) 80%, transparent); box-shadow: 0 0 0 1px var(--line); }
+.savedto .fi { transform: scale(0.5); margin: -15px -20px -15px -18px; }
+.savedto > span:not(.fi) { flex: 1; display: grid; }
+.savedto .fi { flex: none; }
+.savedto small { font-size: 13px; color: var(--muted); }
+.savedto b { font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+.savedto .sv-file { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.savedto > svg { flex: none; width: 24px; height: 24px; color: var(--sel); }
+.savedto[data-state="failed"] > svg, .savedto[data-state="failed"] small, .pr-title .pr-where.bad { color: var(--danger); }
+.pr-title .pr-where { font-size: 13px; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-title .pr-where b { font-size: inherit; color: var(--ink); }
 @media (max-width: 640px) { .ss-photo { height: 180px; } }
 @media (prefers-reduced-motion: reduce) { .ss-line, .ss-steps li.now > span { animation: none; } .ss-line { top: 50%; } }
 /* Details on a file, in the viewer: a side panel on wide screens, a bottom sheet on phones. */

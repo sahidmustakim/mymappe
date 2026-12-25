@@ -1,13 +1,14 @@
 "use client";
 
 import { pdfLines, readPdf, scannedPages } from "@/lib/pdf";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { FileItem } from "@/lib/folders";
 import type { ProfileItem, ProfileItemInput } from "@/lib/profile";
 import { REMIND_DAYS } from "@/lib/profile";
 import type { FolderStore } from "@/lib/storage/types";
 import { extract, type Draft, type Finding, type Line, type ScanResult } from "@/lib/smart/extract";
 import { readText } from "@/lib/smart/ocr";
+import SavedTo, { useOutcome, type Destination } from "@/components/files/SavedTo";
 import { CheckIcon, ShieldIcon, WarnIcon } from "@/components/icons";
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -21,7 +22,12 @@ type Props = {
   preread?: { lines: Line[]; preview: Blob; name: string };
   /** The saved file the text belongs to (the PDF for a scan). Null if the upload failed. */
   saved: Promise<FileItem | null>;
-  onClose: () => void;
+  /** The folder the file goes to. Missing when a file that is already saved is read again. */
+  to?: Destination;
+  /** Opens that folder with the file in view. */
+  onShow?: () => void;
+  /** told: the person has seen where the file is. */
+  onClose: (told?: boolean) => void;
   onAdded: (items: ProfileItem[], what: string) => void;
   /** Turns Smart scan off for future uploads. */
   onTurnOff: () => void;
@@ -40,7 +46,7 @@ const fieldKey = (fi: number, key: string) => `${fi}:${key}`;
  * can confirm with a check digit, and keeps the rest of the text with the file for search and Details.
  * Nothing goes into the Profile until the person taps Add.
  */
-export default function SmartScan({ store, images, pdf, preread, saved, onClose, onAdded, onTurnOff }: Props) {
+export default function SmartScan({ store, images, pdf, preread, saved, to, onShow, onClose, onAdded, onTurnOff }: Props) {
   const [phase, setPhase] = useState<Phase>("reading");
   const [step, setStep] = useState(0);
   const [result, setResult] = useState<ScanResult | null>(null);
@@ -55,11 +61,8 @@ export default function SmartScan({ store, images, pdf, preread, saved, onClose,
   const preview = photoUrl ?? pdfPreview;
   useEffect(() => () => void (photoUrl && URL.revokeObjectURL(photoUrl)), [photoUrl]);
   useEffect(() => () => void (pdfPreview && URL.revokeObjectURL(pdfPreview)), [pdfPreview]);
-  const closeRef = useRef(onClose);
-  useEffect(() => {
-    closeRef.current = onClose;
-  }, [onClose]);
-
+  const outcome = useOutcome(to);
+  const failed = outcome?.state === "failed";
 
   useEffect(() => {
     let live = true;
@@ -114,12 +117,6 @@ export default function SmartScan({ store, images, pdf, preread, saved, onClose,
     };
   }, [images, pdf, preread, saved, store]);
 
-  useEffect(() => {
-    if (phase !== "nothing") return;
-    const t = window.setTimeout(() => closeRef.current(), 4000);
-    return () => window.clearTimeout(t);
-  }, [phase]);
-
   const get = (fi: number, d: Draft) => choices[fieldKey(fi, d.key)] ?? { on: true, value: d.value };
   const set = (fi: number, d: Draft, c: Partial<Choice>) => setChoices((x) => ({ ...x, [fieldKey(fi, d.key)]: { ...get(fi, d), ...c } }));
 
@@ -161,7 +158,7 @@ export default function SmartScan({ store, images, pdf, preread, saved, onClose,
   };
 
   return (
-    <div className="scrim ss-scrim" onPointerDown={(e) => e.target === e.currentTarget && phase !== "review" && onClose()}>
+    <div className="scrim ss-scrim" onPointerDown={(e) => e.target === e.currentTarget && phase !== "review" && onClose(phase !== "reading")}>
       <div className="sheet glass ss" role="dialog" aria-modal="true" aria-label={phase === "review" ? "Check what Smart scan found" : "Smart scan"}>
         <span className="grab" aria-hidden />
 
@@ -192,7 +189,8 @@ export default function SmartScan({ store, images, pdf, preread, saved, onClose,
               <ShieldIcon />
               Read on this device. The photo is not sent anywhere to be read.
             </p>
-            <button type="button" className="pill big" onClick={onClose}>
+            {to && <SavedTo folder={to.folder} outcome={outcome} />}
+            <button type="button" className="pill big" onClick={() => onClose()}>
               Skip, just save the file
             </button>
           </>
@@ -201,6 +199,7 @@ export default function SmartScan({ store, images, pdf, preread, saved, onClose,
         {phase === "review" && result && (
           <>
             <h2 className="ss-h">Check what we found</h2>
+            {to && <SavedTo folder={to.folder} outcome={outcome} />}
             {result.findings.map((f, fi) => (
               <section key={fi} className="ss-find" aria-label={f.title}>
                 <header>
@@ -291,7 +290,7 @@ export default function SmartScan({ store, images, pdf, preread, saved, onClose,
             <button type="button" className="pill dark big" disabled={busy || !count || waiting.length > 0 || missingMain} onClick={() => void add()}>
               {busy ? "Adding…" : waiting.length ? "Pick the right reading first" : missingMain ? "Type the name of the bank" : count ? `Add ${count} ${count === 1 ? "detail" : "details"} to Profile` : "Nothing ticked"}
             </button>
-            <button type="button" className="ss-link" onClick={onClose}>
+            <button type="button" className="ss-link" onClick={() => onClose()}>
               Only save the file
             </button>
             <p className="ss-fine">Nothing goes into your Profile until you tap Add. The scan is attached to the new card.</p>
@@ -299,18 +298,26 @@ export default function SmartScan({ store, images, pdf, preread, saved, onClose,
         )}
 
         {(phase === "nothing" || phase === "error") && (
-          <div className="ss-done" role="status">
-            <b>{phase === "nothing" ? "File saved" : "File saved, but it could not be read"}</b>
+          <div className="ss-done">
+            <b>{failed ? "The file was not saved" : phase === "nothing" ? "File saved" : "File saved, but it could not be read"}</b>
+            {to && <SavedTo folder={to.folder} outcome={outcome} />}
             <span>
-              {phase === "nothing"
-                ? "No numbers with a check digit were found, like a passport line, an IBAN or a tax ID. The text is kept with the file, so search can find it."
+              {failed
+                ? "The upload did not finish. Please add it again. Files can be up to 1 GB."
+                : phase === "nothing"
+                ? "Nothing to add to your Profile. Any text in it is kept with the file, so search can find it."
                 : "This browser could not run the reader. Your file is saved as usual."}
             </span>
             <div className="ss-done-row">
-              <button type="button" className="pill dark" onClick={onClose}>
+              {onShow && !failed && (
+                <button type="button" className="pill dark big" onClick={onShow}>
+                  Open {to?.folder.name ?? "folder"}
+                </button>
+              )}
+              <button type="button" className={`pill big${onShow && !failed ? "" : " dark"}`} onClick={() => onClose(true)}>
                 Done
               </button>
-              <button type="button" className="ss-link" onClick={() => (onTurnOff(), onClose())}>
+              <button type="button" className="ss-link" onClick={() => (onTurnOff(), onClose(true))}>
                 Turn off Smart scan
               </button>
             </div>

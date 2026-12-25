@@ -49,12 +49,14 @@ type Props = {
   onToggle?: (range: boolean) => void;
   /** Extra line under the name, for example in the Trash. */
   detail?: string;
+  /** Just added: marked for a moment so it is easy to spot. */
+  fresh?: boolean;
   /** Drag to arrange. A touch hold without moving then opens the menu. */
   arrange?: ArrangeItem;
 };
 
 /** A document card: a page-shaped preview, its name, size and date. Tap opens it; long-press or right-click for more. */
-export default function FileCard({ file: f, thumb, onOpen, onMenu, selecting, checked, onToggle, detail, arrange }: Props) {
+export default function FileCard({ file: f, thumb, onOpen, onMenu, selecting, checked, onToggle, detail, fresh, arrange }: Props) {
   const [broken, setBroken] = useState(false);
   /** Landscape pages (most certificates) are shown whole instead of cropped. */
   const [wide, setWide] = useState(false);
@@ -88,7 +90,7 @@ export default function FileCard({ file: f, thumb, onOpen, onMenu, selecting, ch
       ref={arrange?.ref}
       data-arrange={arrange ? "" : undefined}
       aria-keyshortcuts={arrange ? "Alt+ArrowLeft Alt+ArrowRight" : undefined}
-      className={`fcard${selecting ? " sel" : ""}${checked ? " on" : ""}`}
+      className={`fcard${selecting ? " sel" : ""}${checked ? " on" : ""}${fresh ? " fresh" : ""}`}
       data-key={f.id}
       tabIndex={0}
       role={selecting ? "checkbox" : undefined}
