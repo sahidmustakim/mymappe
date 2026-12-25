@@ -52,6 +52,7 @@ import NameField from "@/components/folders/NameField";
 import PinnedShelf from "@/components/folders/PinnedShelf";
 import AddSheet, { type AddKind } from "@/components/files/AddSheet";
 import FileViewer from "@/components/files/FileViewer";
+import type { Destination, SaveOutcome } from "@/components/files/SavedTo";
 import SmartScan from "@/components/smart/SmartScan";
 import SortLetter from "@/components/smart/SortLetter";
 import QrScanner from "@/components/qr/QrScanner";
@@ -73,7 +74,7 @@ import { DEFAULTS as ASK_DEFAULTS, loadAskSettings, saveAskSettings, type AskSet
 import type { AskSource, AskStatus, Reminder } from "@/lib/ask/types";
 
 /** progress (0–1) marks a running task: the toast stays up and shows a bar until the next message. */
-type Toast = { id: number; msg: string; undo?: () => void; progress?: number };
+type Toast = { id: number; msg: string; undo?: () => void; progress?: number; show?: () => void };
 type Picker = { title: string; action: string; current?: string | null; start?: Crumb[]; onPick: (c: Crumb) => void };
 
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -137,9 +138,9 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
   const [account, setAccount] = useState(false);
   const [keepOriginal, setKeepOriginal] = useState(false);
   const [smartOn, setSmartOn] = useState(true);
-  const [smart, setSmart] = useState<{ key: number; images: File[]; pdf?: File; preread?: { lines: Line[]; preview: Blob; name: string }; saved: Promise<FileItem | null> } | null>(null);
+  const [smart, setSmart] = useState<{ key: number; images: File[]; pdf?: File; preread?: { lines: Line[]; preview: Blob; name: string }; saved: Promise<FileItem | null>; to?: Destination } | null>(null);
   /** A PDF open in the reading screen (v0.9.1). */
-  const [pdfRead, setPdfRead] = useState<{ key: number; pdf: File; saved: Promise<FileItem | null> } | null>(null);
+  const [pdfRead, setPdfRead] = useState<{ key: number; pdf: File; saved: Promise<FileItem | null>; to?: Destination } | null>(null);
   const [qrStart, setQrStart] = useState<{ text: string; image: Blob; source: string } | null>(null);
   const [usage, setUsage] = useState<{ used: number; limit: number } | null>(null);
   const [folders, setFolders] = useState<Folder[] | null>(null);
@@ -162,6 +163,11 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
   const [found, setFound] = useState<{ q: string; files: FoundFile[] } | null>(null);
   /** A search result to open once its folder has loaded. */
   const openAfter = useRef<string | null>(null);
+  /** A file that was just added, marked in its folder for a few seconds. */
+  const [fresh, setFresh] = useState<string | null>(null);
+  /** What to say about an upload once the reading screen on top of it closes. */
+  const held = useRef<((quiet: boolean) => void) | null>(null);
+  const reading = useRef(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [draftColor, setDraftColor] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -230,9 +236,15 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
   const openTimer = useRef(0);
   const openRef = useRef<string | null>(null);
   /** Where the next system file picker result goes. */
-  const pending = useRef<{ folderId: string | null; scan?: boolean; known?: { name: string } }>({ folderId: null });
+  const pending = useRef<{ folderId: string | null; scan?: boolean; known?: Crumb }>({ folderId: null });
 
   const say = useCallback((msg: string, undo?: () => void, progress?: number) => setToast({ id: Date.now(), msg, undo, progress }), []);
+  /** Closes a reading screen, then says where the file went unless that screen already did. */
+  const endReading = useCallback((told = false) => {
+    reading.current = false;
+    held.current?.(told);
+    held.current = null;
+  }, []);
 
   /** Drive storage used. Refreshed after deleting for good, which frees space. */
   const loadUsage = useCallback(() => {
@@ -274,7 +286,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
 
   useEffect(() => {
     if (!toast || toast.progress !== undefined) return;
-    const t = window.setTimeout(() => setToast(null), toast.undo ? 5000 : 2600);
+    const t = window.setTimeout(() => setToast(null), toast.undo || toast.show ? 6000 : 2600);
     return () => window.clearTimeout(t);
   }, [toast]);
 
@@ -560,6 +572,13 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
     openAfter.current = null;
     if (i >= 0) setViewer(i);
   }, [shownView]);
+  // Brings a file that was just added into view, and unmarks it after a few seconds.
+  useEffect(() => {
+    if (!fresh || !shownView?.files.some((f) => f.id === fresh)) return;
+    document.querySelector(`[data-key="${CSS.escape(fresh)}"]`)?.scrollIntoView({ block: "center", behavior: reducedMotion() ? "instant" : "smooth" });
+    const t = window.setTimeout(() => setFresh(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [fresh, shownView]);
   /** Folders at the level on screen: home, or inside the open folder. */
   const scope = useMemo(() => (openId ? (view?.folders ?? []) : list), [openId, view, list]);
   const byId = useCallback(
@@ -688,8 +707,18 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
     });
   };
 
+  /** Opens a folder with one of its files marked. */
+  const showIn = useCallback(
+    (folderId: string, fileId: string | null) => {
+      setFresh(fileId);
+      setQuery("");
+      go(folderId);
+    },
+    [go],
+  );
+
   const addFiles = useCallback(
-    async (id: string, picked: File[], scan = false, read: boolean | "pdf" = false, known?: { name: string }): Promise<boolean> => {
+    async (id: string, picked: File[], scan = false, read: boolean | "pdf" = false, known?: Crumb): Promise<boolean> => {
       const files = picked.map(withType);
       // known: a folder that is not on screen, such as one just created or one inside another folder.
       const f = byId(id) ?? known;
@@ -699,11 +728,15 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
       const readable = read === true && smartOn && files.every(isImage) && (scan ? files.length <= SMART_MAX_PAGES : files.length === 1);
       // v0.9: one PDF is read too (its text, and its scanned pages like photos).
       const readPdfFile = !!read && smartOn && !scan && files.length === 1 && isPdfFile(files[0]);
-      let settle: (f: FileItem | null) => void = () => {};
+      const folder: Crumb = { id, name: f.name, color: f.color };
+      let settle: (o: SaveOutcome) => void = () => {};
       if (readable || readPdfFile) {
-        const saved = new Promise<FileItem | null>((ok) => (settle = ok));
-        if (readPdfFile) setPdfRead({ key: Date.now(), pdf: files[0], saved });
-        else setSmart({ key: Date.now(), images: files, saved });
+        const to: Destination = { folder, done: new Promise<SaveOutcome>((ok) => (settle = ok)) };
+        const saved = to.done.then((o) => o.file);
+        held.current = null;
+        reading.current = true;
+        if (readPdfFile) setPdfRead({ key: Date.now(), pdf: files[0], saved, to });
+        else setSmart({ key: Date.now(), images: files, saved, to });
       }
       if (live && !readable && !readPdfFile) say(scan && !keepOriginal ? "Preparing scan…" : files.length === 1 ? `Uploading ${files[0].name}…` : `Uploading ${files.length} files…`, undefined, 0);
       let result;
@@ -714,26 +747,35 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
           onProgress: (done, total) => live && total > 1 && done < total && say(`Uploading ${done + 1} of ${total} to ${f.name}…`, undefined, done / total),
         });
       } catch {
-        settle(null);
+        settle({ state: "failed", file: null });
         if (live) say("Upload failed. Try again.");
         return false;
       }
-      settle(result.added[0] ?? null);
+      settle({ state: result.saved ? "saved" : result.skipped ? "there" : "failed", file: result.added[0] ?? null });
       if (result.saved) {
         await refresh().catch(() => {});
         const el = document.querySelector<HTMLElement>(`[data-tile="${CSS.escape(id)}"]`);
         if (el && !reducedMotion()) el.animate([{ transform: "scale(1)" }, { transform: "scale(1.045)" }, { transform: "scale(1)" }], { duration: 460 });
       }
-      const what = result.saved === 1 ? (files.length === 1 ? files[0].name : "1 file") : `${result.saved} files`;
+      // A scan is renamed when it becomes a PDF, so use the name it was saved under.
+      const what = result.saved === 1 ? (files.length === 1 ? (result.added[0]?.name ?? files[0].name) : "1 file") : `${result.saved} files`;
       const dupes = result.skipped ? `${result.skipped} already there, skipped` : "";
-      say(
+      const msg =
         !result.saved
           ? dupes ? `Nothing new: ${dupes}` : "Upload failed. Files can be up to 1 GB."
-          : `Added ${what} to ${f.name}${result.note ? ` (${result.note})` : ""}${dupes ? `, ${dupes}` : ""}${result.failed ? `, ${result.failed} failed` : ""}`,
-      );
+          : `Added ${what} to ${f.name}${result.note ? ` (${result.note})` : ""}${dupes ? `, ${dupes}` : ""}${result.failed ? `, ${result.failed} failed` : ""}`;
+      const first = result.added[0]?.id ?? null;
+      const tell = (quiet: boolean) => {
+        const here = openRef.current === id;
+        if (here) setFresh(first);
+        const show = here || !(result.saved || result.skipped) ? undefined : () => showIn(id, first);
+        if (!quiet) setToast({ id: Date.now(), msg, show });
+      };
+      if ((readable || readPdfFile) && reading.current) held.current = tell;
+      else tell(false);
       return result.saved > 0 || !!result.skipped;
     },
-    [byId, keepOriginal, refresh, say, smartOn, store],
+    [byId, keepOriginal, refresh, say, showIn, smartOn, store],
   );
 
   /** Uploads a whole folder, keeping its subfolders. parentId null puts it on the home screen. */
@@ -1543,6 +1585,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
           zipping={zipping === openId}
           onDownload={() => void downloadZip(openId)}
           onOpenFile={setViewer}
+          fresh={fresh}
           onFileMenu={(file, x, y) => setCtx({ x, y, label: `${file.name} actions`, items: fileItems(file, false) })}
           onDragState={(on) => setDropping(on ? "view" : null)}
           onDrop={(dt) => dropData(openId, dt)}
@@ -1976,7 +2019,11 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
           store={store}
           pdf={pdfRead.pdf}
           saved={pdfRead.saved}
-          onClose={() => setPdfRead(null)}
+          to={pdfRead.to}
+          onClose={() => {
+            setPdfRead(null);
+            endReading();
+          }}
           onReview={(lines, preview) => setSmart({ key: Date.now(), images: [], preread: { lines, preview, name: pdfRead.pdf.name }, saved: pdfRead.saved })}
           onQr={(start) => {
             setQrStart(start);
@@ -1994,12 +2041,29 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
           pdf={smart.pdf}
           preread={smart.preread}
           saved={smart.saved}
-          onClose={() => setSmart(null)}
+          to={smart.to}
+          onShow={
+            smart.to
+              ? () => {
+                  const { folder, done } = smart.to!;
+                  setSmart(null);
+                  endReading(true);
+                  void done.then((o) => showIn(folder.id, o.file?.id ?? null));
+                }
+              : undefined
+          }
+          onClose={(told) => {
+            setSmart(null);
+            // Opened from the PDF reader: that screen is still there and says it when it closes.
+            if (!pdfRead) endReading(told);
+          }}
           onAdded={(next, what) => {
+            held.current = null;
             setItems(next);
             say(`Added to Profile: ${what}`);
           }}
           onTurnOff={() => {
+            held.current = null;
             setSmartOn(false);
             localStorage.setItem(SMART_KEY, "0");
             say("Smart scan is off. Turn it on again under Account.");
@@ -2048,6 +2112,18 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
           <span className="bar" aria-hidden>
             <i style={{ width: `${Math.max(4, Math.round(toast.progress * 100))}%` }} />
           </span>
+        )}
+        {toast?.show && (
+          <button
+            type="button"
+            onClick={() => {
+              const s = toast.show;
+              setToast(null);
+              s?.();
+            }}
+          >
+            Show
+          </button>
         )}
         {toast?.undo && (
           <button

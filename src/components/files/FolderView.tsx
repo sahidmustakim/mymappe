@@ -31,6 +31,8 @@ type Props = {
   onDownload: () => void;
   zipping: boolean;
   onOpenFile: (index: number) => void;
+  /** A file that was just added. */
+  fresh?: string | null;
   onFileMenu: (file: FileItem, x: number, y: number) => void;
   onDragState: (on: boolean) => void;
   onDrop: (dt: DataTransfer) => void;
@@ -166,6 +168,7 @@ export default function FolderView({ gridRef, filesRef, ...p }: Props) {
                   key={f.id}
                   arrange={p.fileArrange?.(f.id)}
                   file={f}
+                  fresh={p.fresh === f.id}
                   thumb={p.store.thumbUrl(f)}
                   onOpen={() => p.onOpenFile(c.files.indexOf(f))}
                   onMenu={(x, y) => p.onFileMenu(f, x, y)}

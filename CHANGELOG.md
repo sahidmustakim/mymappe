@@ -12,9 +12,12 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
 ### Changed
 - Phones: the star no longer covers the folder icon, "Search" fits, and content no longer shows above the top bar or behind the bottom bar.
 - The upload message uses the full width, shows progress, and stays until the upload ends.
+- Adding a file always says where it went. Scans and photos show the folder while they are read and after, with a button to open it. Other uploads get a "Show" button. The new file is marked in its folder.
 
 ### Fixed
 - Uploading, dropping or pasting files on Home into a folder inside another folder saves them there. Before, nothing was saved and no message appeared.
+- A scan that could not be uploaded no longer says "File saved", and the message uses the name a scan is saved under.
+- The search box shows an outline while you type in it, and "Search" fits on very small phones.
 
 ## [1.8.0] - 2026-12-21
 

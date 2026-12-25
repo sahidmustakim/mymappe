@@ -10,6 +10,7 @@ import type { FolderStore } from "@/lib/storage/types";
 import { parseQr, type QrResult } from "@/lib/qr/parse";
 import { groupIban, type Line } from "@/lib/smart/extract";
 import { scanPdf, type PdfMark, type PdfScan, type ScanPage } from "@/lib/smart/pdfscan";
+import { useOutcome, type Destination } from "@/components/files/SavedTo";
 import { BankIcon, CheckCircleIcon, CloseIcon, CopyIcon, GlobeIcon, LockIcon, QrIcon, SearchIcon, ShieldIcon, TextIcon, WifiIcon } from "@/components/icons";
 
 type Props = {
@@ -17,6 +18,8 @@ type Props = {
   pdf: File;
   /** The saved file the text belongs to. Null if the upload failed. */
   saved: Promise<FileItem | null>;
+  /** The folder the file goes to. Missing when a file that is already saved is read again. */
+  to?: Destination;
   onClose: () => void;
   /** Opens Smart scan's review with the lines read here. */
   onReview: (lines: Line[], preview: Blob) => void;
@@ -53,7 +56,8 @@ function Marked({ text, q }: { text: string; q: string }) {
   );
 }
 
-export default function PdfReader({ store, pdf, saved, onClose, onReview, onQr, say }: Props) {
+export default function PdfReader({ store, pdf, saved, to, onClose, onReview, onQr, say }: Props) {
+  const outcome = useOutcome(to);
   const [pages, setPages] = useState<ScanPage[] | null>(null);
   const [total, setTotal] = useState(0);
   const [step, setStep] = useState("Opening the PDF");
@@ -146,10 +150,15 @@ export default function PdfReader({ store, pdf, saved, onClose, onReview, onQr, 
             {total ? `${total} ${total === 1 ? "page" : "pages"}` : "PDF"}
             {total > (pages?.length ?? 0) && pages ? ` · first ${pages.length} read` : ""}
           </span>
+          {to && (
+            <span className={`pr-where${outcome?.state === "failed" ? " bad" : ""}`} role="status">
+              {outcome ? { saved: "Saved in", there: "Already in", failed: "Not saved in" }[outcome.state] : "Saving to"} <b>{to.folder.name}</b>
+            </span>
+          )}
         </div>
         <p className="pr-safe">
           <LockIcon />
-          Read on this device. Nothing is uploaded.
+          Read on this device
         </p>
       </header>
 
