@@ -230,7 +230,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
   const openTimer = useRef(0);
   const openRef = useRef<string | null>(null);
   /** Where the next system file picker result goes. */
-  const pending = useRef<{ folderId: string | null; scan?: boolean }>({ folderId: null });
+  const pending = useRef<{ folderId: string | null; scan?: boolean; known?: { name: string } }>({ folderId: null });
 
   const say = useCallback((msg: string, undo?: () => void, progress?: number) => setToast({ id: Date.now(), msg, undo, progress }), []);
 
@@ -768,7 +768,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
         action: "Add",
         onPick: (c) => {
           setPicker(null);
-          void addFiles(c.id, files);
+          void addFiles(c.id, files, false, false, c);
         },
       }),
     [addFiles],
@@ -1141,7 +1141,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
       action: kind === "scan" ? "Save" : "Upload",
       onPick: (c) => {
         setPicker(null);
-        pending.current = { folderId: c.id, scan: kind === "scan" };
+        pending.current = { folderId: c.id, scan: kind === "scan", known: c };
         // Still part of the tap on the folder, so the browser lets the picker open.
         input.click();
       },
@@ -1150,7 +1150,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
 
   const fromInput = (picked: File[], scan = false, read: boolean | "pdf" = false) => {
     const id = pending.current.folderId;
-    if (id && picked.length) void addFiles(id, picked, scan, read);
+    if (id && picked.length) void addFiles(id, picked, scan, read, pending.current.known);
   };
 
   /* Keyboard: shortcuts on the selected folder, Escape steps back. */

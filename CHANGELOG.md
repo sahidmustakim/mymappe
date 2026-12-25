@@ -13,6 +13,9 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
 - Phones: the star no longer covers the folder icon, "Search" fits, and content no longer shows above the top bar or behind the bottom bar.
 - The upload message uses the full width, shows progress, and stays until the upload ends.
 
+### Fixed
+- Uploading, dropping or pasting files on Home into a folder inside another folder saves them there. Before, nothing was saved and no message appeared.
+
 ## [1.8.0] - 2026-12-21
 
 ### Added
