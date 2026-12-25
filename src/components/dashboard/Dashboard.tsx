@@ -53,6 +53,7 @@ import PinnedShelf from "@/components/folders/PinnedShelf";
 import AddSheet, { type AddKind } from "@/components/files/AddSheet";
 import FileViewer from "@/components/files/FileViewer";
 import SmartScan from "@/components/smart/SmartScan";
+import SortLetter from "@/components/smart/SortLetter";
 import QrScanner from "@/components/qr/QrScanner";
 import { FileGlyph } from "@/components/files/FileCard";
 import { isImage, warmUp } from "@/lib/smart/ocr";
@@ -71,7 +72,8 @@ import { REMINDER_EVENT } from "@/components/ask/Explained";
 import { DEFAULTS as ASK_DEFAULTS, loadAskSettings, saveAskSettings, type AskSettings } from "@/lib/ask/settings";
 import type { AskSource, AskStatus, Reminder } from "@/lib/ask/types";
 
-type Toast = { id: number; msg: string; undo?: () => void };
+/** progress (0–1) marks a running task: the toast stays up and shows a bar until the next message. */
+type Toast = { id: number; msg: string; undo?: () => void; progress?: number };
 type Picker = { title: string; action: string; current?: string | null; start?: Crumb[]; onPick: (c: Crumb) => void };
 
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -155,6 +157,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
   }, []);
   const [query, setQuery] = useState("");
   const [qr, setQr] = useState(false);
+  const [letter, setLetter] = useState(false);
   /** Files whose name or read text matches the search, with the query they belong to. */
   const [found, setFound] = useState<{ q: string; files: FoundFile[] } | null>(null);
   /** A search result to open once its folder has loaded. */
@@ -229,7 +232,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
   /** Where the next system file picker result goes. */
   const pending = useRef<{ folderId: string | null; scan?: boolean }>({ folderId: null });
 
-  const say = useCallback((msg: string, undo?: () => void) => setToast({ id: Date.now(), msg, undo }), []);
+  const say = useCallback((msg: string, undo?: () => void, progress?: number) => setToast({ id: Date.now(), msg, undo, progress }), []);
 
   /** Drive storage used. Refreshed after deleting for good, which frees space. */
   const loadUsage = useCallback(() => {
@@ -270,7 +273,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
   }, [store, mode, user, loadUsage]);
 
   useEffect(() => {
-    if (!toast) return;
+    if (!toast || toast.progress !== undefined) return;
     const t = window.setTimeout(() => setToast(null), toast.undo ? 5000 : 2600);
     return () => window.clearTimeout(t);
   }, [toast]);
@@ -686,10 +689,11 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
   };
 
   const addFiles = useCallback(
-    async (id: string, picked: File[], scan = false, read: boolean | "pdf" = false) => {
+    async (id: string, picked: File[], scan = false, read: boolean | "pdf" = false, known?: { name: string }): Promise<boolean> => {
       const files = picked.map(withType);
-      const f = byId(id);
-      if (!f || !store || !files.length) return;
+      // known: a folder that is not on screen, such as one just created or one inside another folder.
+      const f = byId(id) ?? known;
+      if (!f || !store || !files.length) return false;
       const live = store.kind === "google-drive";
       // Smart scan reads one photo from the library, or the pages of one camera scan, while the upload runs.
       const readable = read === true && smartOn && files.every(isImage) && (scan ? files.length <= SMART_MAX_PAGES : files.length === 1);
@@ -701,17 +705,18 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
         if (readPdfFile) setPdfRead({ key: Date.now(), pdf: files[0], saved });
         else setSmart({ key: Date.now(), images: files, saved });
       }
-      if (live && !readable && !readPdfFile) say(scan && !keepOriginal ? "Preparing scan…" : files.length === 1 ? `Uploading ${files[0].name}…` : `Uploading ${files.length} files…`);
+      if (live && !readable && !readPdfFile) say(scan && !keepOriginal ? "Preparing scan…" : files.length === 1 ? `Uploading ${files[0].name}…` : `Uploading ${files.length} files…`, undefined, 0);
       let result;
       try {
         result = await store.addFiles(id, files, {
           scan,
           keepOriginal,
-          onProgress: (done, total) => live && total > 1 && done < total && say(`Uploading ${done + 1} of ${total} to ${f.name}…`),
+          onProgress: (done, total) => live && total > 1 && done < total && say(`Uploading ${done + 1} of ${total} to ${f.name}…`, undefined, done / total),
         });
       } catch {
         settle(null);
-        return;
+        if (live) say("Upload failed. Try again.");
+        return false;
       }
       settle(result.added[0] ?? null);
       if (result.saved) {
@@ -726,6 +731,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
           ? dupes ? `Nothing new: ${dupes}` : "Upload failed. Files can be up to 1 GB."
           : `Added ${what} to ${f.name}${result.note ? ` (${result.note})` : ""}${dupes ? `, ${dupes}` : ""}${result.failed ? `, ${result.failed} failed` : ""}`,
       );
+      return result.saved > 0 || !!result.skipped;
     },
     [byId, keepOriginal, refresh, say, smartOn, store],
   );
@@ -735,9 +741,9 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
     async (parentId: string | null, picked: PickedFile[]) => {
       if (!store || !picked.length) return;
       const color = parentId ? (byId(parentId)?.color ?? nextColor(list.length)) : nextColor(list.length);
-      say(`Uploading ${filesLabel(picked.length)}…`);
+      say(`Uploading ${filesLabel(picked.length)}…`, undefined, 0);
       try {
-        const r = await uploadTree(store, parentId, picked, color, { keepOriginal, onStatus: (m) => say(`${m}…`) });
+        const r = await uploadTree(store, parentId, picked, color, { keepOriginal, onStatus: (m, pr) => say(`${m}…`, undefined, pr) });
         await refresh().catch(() => {});
         const parts = [
           r.saved ? `Added ${filesLabel(r.saved)}${r.folders ? ` in ${r.folders} ${r.folders === 1 ? "folder" : "folders"}` : ""}` : "Nothing was added",
@@ -778,7 +784,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
         const target = id ?? openRef.current;
         if (picked) return uploadFolder(target, picked);
         if (!files.length) return;
-        if (target) return addFiles(target, files);
+        if (target) return void addFiles(target, files);
         askFolderFor(files);
       });
     },
@@ -1114,12 +1120,15 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
 
   const inputFor = (k: AddKind) => (k === "scan" ? cameraInput : k === "photos" ? photoInput : k === "folder" ? folderInput : fileInput);
 
+  const closeLetter = useCallback(() => setLetter(false), []);
+
   const add = (kind: AddKind) => {
     setSheet(false);
     // Start loading the reader while the camera or photo picker is open.
     if (smartOn && (kind === "scan" || kind === "photos")) warmUp();
     if (kind === "new-folder") return startDraft();
     if (kind === "qr") return setQr(true);
+    if (kind === "letter") return setLetter(true);
     const input = inputFor(kind).current;
     if (!input) return;
     // A folder upload on the home screen becomes a new folder there.
@@ -1322,6 +1331,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
         </filter>
       </svg>
 
+      <div className="topfade" aria-hidden />
       <header className="top glass">
         <button type="button" className="logo" onClick={() => go(null)} aria-label="Mappe, home">
           <FolderIcon />
@@ -1791,6 +1801,8 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
           }
         />
       ) : (
+      <>
+      <div className="dockfade" aria-hidden />
       <nav className="dock glass" aria-label="App">
         <button type="button" aria-label="Home" aria-current={openId || trashOpen || sharesOpen || profileOpen || statsOpen ? undefined : "page"} onClick={() => go(null)}>
           <HomeIcon />
@@ -1809,6 +1821,7 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
           <UserIcon />
         </button>
       </nav>
+      </>
       )}
 
       <input
@@ -1909,6 +1922,17 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
           onOpenSource={openSource}
           onReminder={(r) => setReminders((all) => [...all, r].sort((a, b) => a.date.localeCompare(b.date)))}
           say={say}
+        />
+      )}
+
+      {letter && store && (
+        <SortLetter
+          store={store}
+          home={list}
+          ai={askSettings.on}
+          showSent={askSettings.showSent}
+          onFile={(c, file, scan) => addFiles(c.id, [file], scan, false, c)}
+          onClose={closeLetter}
         />
       )}
 
@@ -2020,6 +2044,11 @@ export default function Dashboard({ mode = "demo", user }: { mode?: "demo" | "dr
 
       <div className="toast glass" role="status" aria-live="polite" data-on={!!toast}>
         <span>{toast?.msg}</span>
+        {toast?.progress !== undefined && (
+          <span className="bar" aria-hidden>
+            <i style={{ width: `${Math.max(4, Math.round(toast.progress * 100))}%` }} />
+          </span>
+        )}
         {toast?.undo && (
           <button
             type="button"

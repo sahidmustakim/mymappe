@@ -442,6 +442,9 @@ export function createDemoStore(): FolderStore {
     async explain() {
       throw new Error("Explained needs your own copy of Mappe with an AI key. The demo has none.");
     },
+    async suggestFolder() {
+      return null;
+    },
     async listReminders() {
       return demoReminders();
     },

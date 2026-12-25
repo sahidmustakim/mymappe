@@ -6,6 +6,13 @@ Each version has a git tag and a [GitHub release](https://github.com/sahidmustak
 
 ## [Unreleased]
 
+### Added
+- **Sort a letter for me**, in the + menu. Take a photo or choose a photo or PDF: Mappe reads it on your device and suggests one of your folders, or a new one when none fits. Nothing is saved until you tap. With a Groq key, the start of the text is sent once to suggest the folder, with ID, account, tax and insurance numbers hidden; without one, with Ask Mappe off, or when Groq does not answer, it is sorted on your device. Mappe does not keep the text.
+
+### Changed
+- Phones: the star no longer covers the folder icon, "Search" fits, and content no longer shows above the top bar or behind the bottom bar.
+- The upload message uses the full width, shows progress, and stays until the upload ends.
+
 ## [1.8.0] - 2026-12-21
 
 ### Added

@@ -26,7 +26,7 @@ export default function AskSettingsSheet({ status, settings, onChange, onClose }
       <label className="switch">
         <span>
           <b>Ask Mappe</b>
-          <small>Off: the button goes away and nothing is ever sent</small>
+          <small>Off: the button goes away, letters are sorted on this device, and nothing is ever sent</small>
         </span>
         <input type="checkbox" checked={settings.on} onChange={(e) => set({ on: e.target.checked })} />
         <i aria-hidden />
@@ -37,6 +37,7 @@ export default function AskSettingsSheet({ status, settings, onChange, onClose }
           <b className="ai-yes">Sent, only when you ask</b>
           <ul>
             <li>Your question</li>
+            <li>Sort a letter: the start of that letter&apos;s text, which can include names and addresses, and your home folder names</li>
             <li>The few passages of your files that answer it, never whole folders</li>
             <li>Profile labels and dates, like &quot;Passport, expires 14 Oct 2027&quot;</li>
           </ul>
@@ -67,8 +68,8 @@ export default function AskSettingsSheet({ status, settings, onChange, onClose }
             Q
           </span>
           <span>
-            <b>Groq · Planner</b>
-            <small>Sees only your question, to plan the search. Keeps no request data by default; turn on Zero Data Retention in its console.</small>
+            <b>Groq · Planner and letter sorter</b>
+            <small>Sees your question, to plan the search, and the masked text of a letter you ask Mappe to sort. It may keep requests for up to 30 days unless you turn on Zero Data Retention in its console, under Data Controls.</small>
           </span>
           <Tag on={status?.planner} demo={status?.demo} />
         </div>
